@@ -1,60 +1,90 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import { busyWait, createProbe, readFlags } from "./dev/experiments.js";
+import { createInput, readControls } from "./input.js";
+import { createLoop } from "./loop.js";
+import { fitArena, setupCanvas } from "./render/canvas.js";
+import { drawArena, drawFrameGraph, drawHelp, drawHud, drawShip } from "./render/draw.js";
+import { interpolateShip } from "./render/interpolate.js";
+import { ARENA, wrap } from "./sim/arena.js";
+import { createShip, integrate, SHIP } from "./sim/ship.js";
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const STEP = 1 / 60;
+const flags = readFlags(location.search);
+const probe = flags.probe ? createProbe() : null;
 
-<div class="ticks"></div>
+const canvas = document.getElementById("game");
+const { ctx, view } = setupCanvas(canvas);
+const input = createInput(window);
+canvas.focus();
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+// Simulation state: the two latest states, blended by the renderer.
+let prev = createShip(ARENA.width / 2, ARENA.height / 2);
+let curr = prev;
+let paused = false;
+let showHud = true;
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+// Frame-time ring buffer for the HUD strip.
+const frameTimes = new Float32Array(120);
+let frameHead = 0;
+let frameCount = 0;
 
-setupCounter(document.querySelector('#counter'))
+function simulate(dt) {
+  if (input.justPressed("KeyP")) paused = !paused;
+  if (input.justPressed("KeyH")) showHud = !showHud;
+  input.endStep();
+
+  prev = curr;
+  if (paused) return;
+  const controls = readControls(input);
+  curr = wrap(integrate(curr, controls, dt, SHIP), ARENA);
+  probe?.onStep(dt, curr, controls);
+}
+
+function render(alpha) {
+  frameCount += 1;
+  if (flags.jankMs && frameCount % flags.jankEvery === 0) busyWait(flags.jankMs); // experiment 1
+
+  const now = performance.now();
+  ctx.clearRect(0, 0, view.width, view.height);
+
+  const fit = fitArena(view, ARENA);
+  ctx.save();
+  ctx.translate(fit.offsetX, fit.offsetY);
+  ctx.scale(fit.scale, fit.scale);
+  ctx.beginPath();
+  ctx.rect(0, 0, ARENA.width, ARENA.height);
+  ctx.clip();
+  drawArena(ctx, ARENA);
+  drawShip(ctx, interpolateShip(prev, curr, alpha, ARENA), ARENA, SHIP.radius, now);
+  ctx.restore();
+
+  if (showHud) {
+    const speed = Math.hypot(curr.vx, curr.vy);
+    const extra = [`speed     ${speed.toFixed(0)} px/s`];
+    if (paused) extra.push("PAUSED (P)");
+    if (flags.jankMs) extra.push(`jank      ${flags.jankMs} ms every ${flags.jankEvery} frames`);
+    drawHud(ctx, loop.stats, extra);
+    drawFrameGraph(ctx, view, frameTimes, frameHead);
+    drawHelp(ctx, view);
+  }
+}
+
+function onFrame(info) {
+  frameTimes[frameHead] = info.deltaMs;
+  frameHead = (frameHead + 1) % frameTimes.length;
+  probe?.onFrame(info);
+}
+
+const loop = createLoop({
+  step: STEP,
+  simulate,
+  render,
+  onFrame,
+  scheduler: flags.scheduler,
+  timestep: flags.timestep,
+});
+loop.start();
+
+if (probe) {
+  probe.startTimerProbe();
+  window.__dogfight = { loop, probe, flags, ship: () => curr };
+}

@@ -1,0 +1,76 @@
+/**
+ * Lab 1, M4: "break it on purpose, then measure". Every experiment is off by default and is switched
+ * on from the URL, so the normal build has none of them and each run can be repeated:
+ *
+ *   ?jank=100            busy-wait 100 ms inside render every 60th frame   (experiment 1)
+ *   ?scheduler=interval  setInterval(frame, 16) instead of rAF             (experiment 2)
+ *   ?timestep=variable   simulate(dt) once per frame, no accumulator       (experiment 3)
+ *   ?probe               expose window.__dogfight for automated measurements
+ */
+export function readFlags(search) {
+  const q = new URLSearchParams(search);
+  return {
+    jankMs: Number(q.get("jank")) || 0,
+    jankEvery: Number(q.get("jankEvery")) || 60,
+    scheduler: q.get("scheduler") === "interval" ? "interval" : "raf",
+    timestep: q.get("timestep") === "variable" ? "variable" : "fixed",
+    probe: q.has("probe"),
+  };
+}
+
+/** Synchronous block of the main thread: nothing else (input, timers, paint) can run meanwhile. */
+export function busyWait(ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    // spin: run-to-completion means the event loop cannot interrupt this
+  }
+}
+
+/**
+ * Measurement hooks for experiments. Records every frame, the lateness of a 5 ms interval timer
+ * (how long tasks wait while the stack is busy) and the ship after 5 s of simulated thrust.
+ */
+export function createProbe() {
+  const frames = [];
+  const timer = { maxLateMs: 0, late: [] };
+  let thrust = null;
+
+  return {
+    frames,
+    timer,
+    get thrust() {
+      return thrust;
+    },
+    onFrame({ now, deltaMs, steps, workMs }) {
+      if (frames.length < 50000) frames.push([now, deltaMs, steps, workMs]);
+    },
+    onStep(dt, ship, controls) {
+      if (controls.thrust && !thrust) thrust = { steps: 0, simTime: 0, odometer: 0, result: null };
+      if (!thrust || thrust.result) return;
+      thrust.steps += 1;
+      thrust.simTime += dt;
+      thrust.odometer += Math.hypot(ship.vx, ship.vy) * dt;
+      if (thrust.simTime >= 5 - 1e-9) {
+        thrust.result = {
+          steps: thrust.steps,
+          simTime: thrust.simTime,
+          x: ship.x,
+          y: ship.y,
+          speed: Math.hypot(ship.vx, ship.vy),
+          odometer: thrust.odometer,
+        };
+        console.log("[probe] 5 s of thrust:", JSON.stringify(thrust.result));
+      }
+    },
+    startTimerProbe(periodMs = 5) {
+      let expected = performance.now() + periodMs;
+      setInterval(() => {
+        const now = performance.now();
+        const late = now - expected;
+        timer.maxLateMs = Math.max(timer.maxLateMs, late);
+        if (timer.late.length < 50000) timer.late.push([now, late]);
+        expected = now + periodMs;
+      }, periodMs);
+    },
+  };
+}

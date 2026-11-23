@@ -10,7 +10,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
