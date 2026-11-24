@@ -115,7 +115,15 @@ function shipShip(world, a, b) {
 export function breakAsteroid(world, asteroid, byPlayer) {
   const spec = ASTEROID[asteroid.size];
   const player = byPlayer != null ? world.players.get(byPlayer) : null;
-  if (player) player.score += spec.score;
+  if (player) {
+    player.score += spec.score;
+    world.emit("score", {
+      player: player.id,
+      delta: spec.score,
+      x: asteroid.pos.x,
+      y: asteroid.pos.y,
+    });
+  }
   world.spawn(
     new Explosion({
       x: asteroid.pos.x,
@@ -129,9 +137,9 @@ export function breakAsteroid(world, asteroid, byPlayer) {
       tint: "rock",
     }),
   );
-  world.emit("asteroid", {
+  world.emit("exploded", {
+    kind: "asteroid",
     size: asteroid.size,
-    player: byPlayer,
     x: asteroid.pos.x,
     y: asteroid.pos.y,
   });

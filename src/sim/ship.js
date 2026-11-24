@@ -117,7 +117,14 @@ export class Ship extends Entity {
         ignorePlayer: this.playerId,
       });
     }
-    return this.world.spawn(bullet);
+    this.world.spawn(bullet);
+    this.world.emit("fired", {
+      playerId: this.playerId,
+      x: pos.x,
+      y: pos.y,
+      homing: bullet.homing != null,
+    });
+    return bullet;
   }
 
   /** Applies damage unless shielded; returns true if this hit destroyed the ship. */

@@ -74,9 +74,11 @@ export function killShip(world, ship, killerId = null) {
     // so a detached method would get the wrong `this` / arguments. Same family of bugs as ship.fire.
     world.after(RESPAWN_DELAY, () => spawnShipFor(world, victim.id));
   }
+  world.emit("exploded", { kind: "ship", x: ship.pos.x, y: ship.pos.y, playerId: ship.playerId });
   if (killer) {
     killer.score += KILL_SCORE;
     killer.kills += 1;
+    world.emit("score", { player: killer.id, delta: KILL_SCORE, x: ship.pos.x, y: ship.pos.y });
   }
   world.emit("kill", {
     victim: victim?.id ?? null,

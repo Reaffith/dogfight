@@ -9,6 +9,11 @@
  *   ?sandbox             Lab 1 arena: one ship in the centre, no asteroids, no bot
  *   ?thisbug             Lab 2: wire ship.fire to keydown the naive way and show the TypeError
  *   ?seed=N              world seed (default 2026)
+ *   ?autostart           skip the lobby and play the Classic arena (Lab 3)
+ *   ?fault=404|timeout|abort|badjson|flaky   Lab 3 failure gallery (dev/preview server only)
+ *   ?latency=MS          delay every asset by MS (dev/preview server only)
+ *   ?sequential          load assets one after another instead of Promise.all (timing comparison)
+ *   ?lobbyFault=slow|500 make /api/rooms time out or fail
  */
 export function readFlags(search) {
   const q = new URLSearchParams(search);
@@ -21,6 +26,11 @@ export function readFlags(search) {
     sandbox: q.has("sandbox"),
     thisbug: q.has("thisbug"),
     seed: Number(q.get("seed")) || 2026,
+    autostart: q.has("autostart") || q.has("sandbox"),
+    fault: q.get("fault"),
+    latency: Number(q.get("latency")) || 0,
+    sequential: q.has("sequential"),
+    lobbyFault: q.get("lobbyFault"),
   };
 }
 

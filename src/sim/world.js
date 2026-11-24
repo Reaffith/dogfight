@@ -6,7 +6,8 @@ import { mulberry32 } from "./random.js";
 import { RULES, resolveCollision } from "./rules.js";
 
 /**
- * The entity store and the simulation step.
+ * The entity store, the simulation step and the event bus (World extends EventTarget: it dispatches
+ * "fired", "hit", "exploded", "kill", "score", "pickup" as CustomEvents).
  *
  * Entities live in a Map<id, Entity>: numeric keys stay numbers, `size` is real, insertion order is
  * the iteration order (so every run updates entities in the same order — determinism), and there are
@@ -18,7 +19,7 @@ import { RULES, resolveCollision } from "./rules.js";
  *  - spawn during a step (a bullet fired in Ship.update) goes to a pending list and is added after
  *    the sweep, so a new bullet is not updated in the step that created it.
  */
-export class World {
+export class World extends EventTarget {
   #entities = new Map();
   #pending = [];
   #timers = [];
@@ -31,6 +32,7 @@ export class World {
     broadphase = findCollisionsNaive,
     rules = RULES,
   } = {}) {
+    super();
     this.width = width;
     this.height = height;
     this.seed = seed;
@@ -87,8 +89,14 @@ export class World {
     this.#timers.push({ at: this.time + seconds, fn });
   }
 
+  /**
+   * Something happened that other parts of the game may care about (sound, HUD). The simulation
+   * only dispatches; it never imports who listens. Listeners must not change the world.
+   */
   emit(type, data = {}) {
-    this.events.push({ type, time: this.time, ...data });
+    const event = { type, time: this.time, ...data };
+    this.events.push(event);
+    this.dispatchEvent(new CustomEvent(type, { detail: event }));
   }
 
   step(dt, inputs = new Map()) {

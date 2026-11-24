@@ -23,6 +23,24 @@ export const PLAYER_COLORS = {
 const EFFECT_COLORS = { shield: "#5ce1e6", rapid: "#ffd166", homing: "#e36ad6" };
 const EFFECT_LETTERS = { shield: "S", rapid: "R", homing: "H" };
 
+/**
+ * Draws one frame of a sprite sheet centred at (x, y), rotated by `angle`. Sheets are drawn at
+ * `sheet.scale` pixels per world unit, so the frame is scaled back to world size here.
+ * Returns false if the sheet or frame is missing (an optional sheet failed to load) — the caller
+ * then falls back to vector drawing.
+ */
+function blit(ctx, sheet, name, x, y, angle = 0, scale = 1) {
+  const f = sheet?.frames[name];
+  if (!f) return false;
+  const k = scale / sheet.scale;
+  ctx.save();
+  ctx.translate(x, y);
+  if (angle) ctx.rotate(angle);
+  ctx.drawImage(sheet.image, f.x, f.y, f.w, f.h, (-f.w * k) / 2, (-f.h * k) / 2, f.w * k, f.h * k);
+  ctx.restore();
+  return true;
+}
+
 /** Background, grid and stars in world coordinates (the caller has applied the arena transform). */
 export function drawArena(ctx, arena) {
   ctx.fillStyle = "#0b1020";
@@ -102,9 +120,10 @@ function drawHull(ctx, thrust, colors, time) {
   ctx.fill();
 }
 
-function drawShipEntity(ctx, e, x, y, angle, arena, time) {
+function drawShipEntity(ctx, e, x, y, angle, arena, time, sprites) {
   const colors = PLAYER_COLORS[e.playerId] ?? PLAYER_COLORS.p1;
   const blink = e.invulnerable > 0 && Math.floor(time / 90) % 2 === 0;
+  const frame = `ship-${e.playerId in PLAYER_COLORS ? e.playerId : "p1"}${e.thrust ? "-thrust" : ""}`;
   drawWrapped(arena, x, y, 40, (cx, cy) => {
     ctx.save();
     ctx.translate(cx, cy);
@@ -117,16 +136,20 @@ function drawShipEntity(ctx, e, x, y, angle, arena, time) {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    ctx.rotate(angle);
     if (blink) ctx.globalAlpha = 0.35;
-    drawHull(ctx, e.thrust, colors, time);
+    if (!blit(ctx, sprites?.ships, frame, 0, 0, angle)) {
+      ctx.rotate(angle);
+      drawHull(ctx, e.thrust, colors, time);
+    }
     ctx.restore();
   });
 }
 
-function drawBullet(ctx, e, x, y, angle, arena) {
+function drawBullet(ctx, e, x, y, angle, arena, sprites) {
   const color = e.homing ? EFFECT_COLORS.homing : e.ownerId === "bot" ? "#ff9b6a" : "#fff3b0";
+  const frame = e.homing ? "bullet-homing" : e.ownerId === "bot" ? "bullet-bot" : "bullet-p1";
   drawWrapped(arena, x, y, 12, (cx, cy) => {
+    if (blit(ctx, sprites?.ships, frame, cx, cy, angle)) return;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
@@ -159,7 +182,14 @@ function outlineOf(e) {
   return pts;
 }
 
-function drawAsteroid(ctx, e, x, y, angle, arena) {
+function drawAsteroid(ctx, e, x, y, angle, arena, sprites) {
+  const frame = `rock-${e.size}-${e.shape % 4}${e.homing ? "-hunter" : ""}`;
+  if (sprites?.rocks?.frames[frame]) {
+    drawWrapped(arena, x, y, e.radius + 4, (cx, cy) =>
+      blit(ctx, sprites.rocks, frame, cx, cy, angle),
+    );
+    return;
+  }
   const pts = outlineOf(e);
   drawWrapped(arena, x, y, e.radius + 4, (cx, cy) => {
     ctx.save();
@@ -178,11 +208,12 @@ function drawAsteroid(ctx, e, x, y, angle, arena) {
   });
 }
 
-function drawPickup(ctx, e, x, y, _angle, arena, time) {
+function drawPickup(ctx, e, x, y, _angle, arena, time, sprites) {
   const effect = e.pickup.effect;
   if (e.ttl < 3 && Math.floor(time / 150) % 2 === 0) return; // about to vanish
   const pulse = 1 + 0.12 * Math.sin(time * 0.006);
   drawWrapped(arena, x, y, e.radius + 6, (cx, cy) => {
+    if (blit(ctx, sprites?.ships, `pickup-${effect}`, cx, cy, 0, pulse)) return;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(pulse, pulse);
@@ -202,11 +233,26 @@ function drawPickup(ctx, e, x, y, _angle, arena, time) {
   });
 }
 
-function drawExplosion(ctx, e, arena) {
+function drawExplosion(ctx, e, arena, sprites) {
   const hot = e.tint === "ship";
+  const fx = sprites?.fx;
   for (const p of e.particles) {
     if (p.life <= 0) continue;
     const a = Math.min(1, p.life / (e.duration * 0.6));
+    if (fx) {
+      ctx.globalAlpha = a;
+      blit(
+        ctx,
+        fx,
+        hot ? "spark" : "dust",
+        wrapCoord(p.x, arena.width),
+        wrapCoord(p.y, arena.height),
+        0,
+        hot ? 0.9 : 0.7,
+      );
+      ctx.globalAlpha = 1;
+      continue;
+    }
     ctx.fillStyle = hot
       ? `rgba(255, ${Math.round(150 + 100 * a)}, ${Math.round(70 * a)}, ${a})`
       : `rgba(170, 178, 195, ${a})`;
@@ -215,8 +261,11 @@ function drawExplosion(ctx, e, arena) {
   }
 }
 
-/** Draws every entity at lerp(previous, current, alpha); dispatch by kind, no draw() in sim/. */
-export function drawEntities(ctx, world, alpha, time) {
+/**
+ * Draws every entity at lerp(previous, current, alpha); dispatch by kind, no draw() in sim/.
+ * `sprites` are the loaded sheets; any missing sheet falls back to vector drawing.
+ */
+export function drawEntities(ctx, world, alpha, time, sprites = null) {
   for (const e of world) {
     if (!e.alive && e.kind !== "explosion") continue;
     const x = lerpWrapped(e.prevPos.x, e.pos.x, alpha, world.width);
@@ -224,19 +273,19 @@ export function drawEntities(ctx, world, alpha, time) {
     const angle = lerpAngle(e.prevAngle, e.angle, alpha);
     switch (e.kind) {
       case "ship":
-        drawShipEntity(ctx, e, x, y, angle, world, time);
+        drawShipEntity(ctx, e, x, y, angle, world, time, sprites);
         break;
       case "bullet":
-        drawBullet(ctx, e, x, y, angle, world);
+        drawBullet(ctx, e, x, y, angle, world, sprites);
         break;
       case "asteroid":
-        drawAsteroid(ctx, e, x, y, angle, world);
+        drawAsteroid(ctx, e, x, y, angle, world, sprites);
         break;
       case "pickup":
-        drawPickup(ctx, e, x, y, angle, world, time);
+        drawPickup(ctx, e, x, y, angle, world, time, sprites);
         break;
       case "explosion":
-        drawExplosion(ctx, e, world);
+        drawExplosion(ctx, e, world, sprites);
         break;
     }
   }
@@ -303,9 +352,22 @@ export function drawFeed(ctx, view, feed) {
   });
 }
 
+/** "+50" over the place that earned it, rising and fading (world coordinates). */
+export function drawPopups(ctx, popups) {
+  ctx.font = `bold 16px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const p of popups) {
+    const a = Math.max(0, 1 - p.age / 1.2);
+    ctx.fillStyle = p.player === "bot" ? `rgba(235, 104, 52, ${a})` : `rgba(255, 241, 184, ${a})`;
+    ctx.fillText(p.text, p.x, p.y - 20 - p.age * 30);
+  }
+}
+
 /** Controls hint at the bottom centre. */
 export function drawHelp(ctx, view) {
-  const text = "← → turn   ↑ thrust   ↓ brake   Space fire   P pause   H hide HUD";
+  const text =
+    "← → turn   ↑ thrust   ↓ brake   Space fire   P pause   M mute   H hide HUD   Esc lobby";
   ctx.font = `13px ${FONT}`;
   ctx.textBaseline = "bottom";
   ctx.textAlign = "left";

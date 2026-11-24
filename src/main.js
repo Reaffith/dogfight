@@ -1,5 +1,11 @@
+import { loadGameAssets } from "./assets/assets.js";
+import { LoadError } from "./assets/loader.js";
+import { attachSound, createSoundSystem } from "./audio/sound.js";
 import { busyWait, createProbe, readFlags } from "./dev/experiments.js";
+import { makeUrlTransform } from "./dev/faults.js";
 import { createInput, readControls } from "./input.js";
+import { Lobby } from "./lobby/lobby.js";
+import { mountLobbyView } from "./lobby/lobby-view.js";
 import { createLoop } from "./loop.js";
 import { fitArena, setupCanvas } from "./render/canvas.js";
 import {
@@ -9,99 +15,280 @@ import {
   drawFrameGraph,
   drawHelp,
   drawHud,
+  drawPopups,
   drawScoreboard,
 } from "./render/draw.js";
+import { drawLoading } from "./render/screens.js";
 import { botControls } from "./sim/bot.js";
-import { createGame } from "./sim/game.js";
+import { createGame, DEFAULT_ARENA } from "./sim/game.js";
+import { attachHud, recent } from "./ui/hud.js";
 
 const STEP = 1 / 60;
 const flags = readFlags(location.search);
 const probe = flags.probe ? createProbe() : null;
+const transformUrl = makeUrlTransform(flags);
 
 const canvas = document.getElementById("game");
+const overlay = document.getElementById("overlay");
 const { ctx, view } = setupCanvas(canvas);
 const input = createInput(window);
+const sound = createSoundSystem();
 canvas.focus();
 
-const world = createGame({ seed: flags.seed, sandbox: flags.sandbox });
-const me = world.players.get("p1");
-let paused = false;
-let showHud = true;
+/** Screens: loading → lobby → playing (Esc → lobby). Errors on loading show a Retry button. */
+const app = {
+  screen: "loading",
+  load: { phase: "loading", done: 0, total: 0, items: [], elapsed: 0, message: "", started: 0 },
+  assets: null,
+  world: null,
+  hud: null,
+  match: null, // AbortController: aborting it removes every listener of the current match
+  notice: "",
+  boots: 0,
+};
 
-// Kill feed: short messages built from world events.
-const feed = [];
-function say(text) {
-  feed.push({ text, at: world.time });
-  if (feed.length > 5) feed.shift();
-}
-function nameOf(id) {
-  return world.players.get(id)?.name ?? "?";
-}
-function collectFeed(events) {
-  for (const ev of events) {
-    if (ev.type === "kill") {
-      if (ev.killer) say(`${nameOf(ev.killer)} destroyed ${nameOf(ev.victim)}  +200`);
-      else say(`${nameOf(ev.victim)} crashed into an asteroid`);
-    } else if (ev.type === "pickup") {
-      say(`${nameOf(ev.player)} picked up ${ev.effect}`);
+// ------------------------------------------------------------------ loading
+function describe(err) {
+  if (err?.name === "AbortError")
+    return `Loading cancelled (${err.message}). Press Retry to start again.`;
+  if (err instanceof LoadError) {
+    const cause = err.cause;
+    if (cause?.name === "TimeoutError") {
+      return `Network timeout: ${err.item.url} did not answer in time (${err.item.attempts} attempts).`;
     }
+    if (cause instanceof SyntaxError) return `Corrupt file: ${cause.message}.`;
+    return `Could not load ${err.item.url}: ${cause?.message ?? err.message} (${err.item.attempts} attempts).`;
+  }
+  if (err?.name === "TimeoutError") return "Network timeout while loading the asset manifest.";
+  return `Loading failed: ${err?.message ?? err}`;
+}
+
+async function boot() {
+  app.boots += 1;
+  app.screen = "loading";
+  const controller = new AbortController();
+  app.loadController = controller;
+  const started = performance.now();
+  app.load = { phase: "loading", done: 0, total: 0, items: [], elapsed: 0, message: "", started };
+  if (flags.fault === "abort" && app.boots === 1) {
+    setTimeout(
+      () => controller.abort(new DOMException("?fault=abort, 400 ms in", "AbortError")),
+      400,
+    );
+  }
+  try {
+    const result = await loadGameAssets({
+      audioContext: sound.ctx,
+      signal: controller.signal,
+      transformUrl,
+      sequential: flags.sequential,
+      onProgress: (p) => {
+        app.load.done = p.done;
+        app.load.total = p.total;
+        app.load.items = p.items;
+      },
+      onRetry: (item, info) => {
+        app.load.message = `${item.url}: ${info.error.message} — retry #${info.attempt} in ${info.delay} ms`;
+      },
+    });
+    app.load.elapsed = performance.now() - started;
+    app.load.phase = "done";
+    app.assets = result.store;
+    sound.setBuffers(result.store.sounds);
+    const missing = result.store.missing.map(
+      (it) => `${it.url} (${it.error?.message ?? it.status})`,
+    );
+    app.notice = missing.length
+      ? `Missing optional files, using fallbacks: ${missing.join(", ")}`
+      : "";
+    const report = {
+      ms: result.ms,
+      mode: flags.sequential ? "sequential" : "concurrent",
+      items: result.items.map(({ id, status, ms, attempts }) => ({ id, status, ms, attempts })),
+    };
+    console.info(
+      `[assets] ${result.items.length} files in ${Math.round(result.ms)} ms (${report.mode})`,
+    );
+    if (missing.length) console.warn(`[assets] ${app.notice}`);
+    if (probe) probe.loadReport = report;
+    if (flags.autostart)
+      startMatch({ room: { id: "local", name: "Local", arena: "classic" }, name: "You" });
+    else showLobby();
+  } catch (err) {
+    app.load.elapsed = performance.now() - started;
+    const cancelled = controller.signal.aborted && !(controller.signal.reason instanceof LoadError);
+    app.load.phase = cancelled ? "aborted" : "error";
+    app.load.message = describe(err);
+    console.error("[assets]", err);
+    if (probe) probe.loadReport = { error: app.load.message, phase: app.load.phase };
+    showRetry();
   }
 }
 
-// Frame-time ring buffer for the HUD strip.
+function showRetry() {
+  overlay.innerHTML = `<div class="panel retry"><button type="button">Retry</button></div>`;
+  overlay.hidden = false;
+  overlay.querySelector("button").addEventListener(
+    "click",
+    () => {
+      overlay.hidden = true;
+      overlay.replaceChildren();
+      boot();
+    },
+    { once: true },
+  );
+}
+
+// ------------------------------------------------------------------ lobby and match
+function showLobby() {
+  app.screen = "lobby";
+  const query = flags.lobbyFault ? `?fault=${flags.lobbyFault}` : "";
+  const lobby = new Lobby({ url: `/api/rooms${query}`, intervalMs: 3000, timeoutMs: 2500 });
+  const lobbyView = mountLobbyView(overlay, lobby, { arenas: app.assets.arenas });
+  app.lobby = lobby;
+  lobby.addEventListener(
+    "join",
+    (e) => {
+      lobbyView.destroy();
+      sound.unlock(); // the Join click is a user gesture: the AudioContext may start now
+      startMatch(e.detail);
+    },
+    { once: true },
+  );
+  lobby.start();
+  if (probe) probe.lobby = lobby;
+}
+
+function startMatch({ room, name }) {
+  const arena = app.assets?.arenas.get(room.arena) ?? DEFAULT_ARENA;
+  app.match?.abort();
+  app.match = new AbortController();
+  const { signal } = app.match;
+  const world = createGame({ seed: flags.seed, sandbox: flags.sandbox, arena });
+  world.players.get("p1").name = name;
+  attachSound(world, sound, { signal });
+  app.hud = attachHud(world, { signal });
+  app.world = world;
+  app.room = room;
+  app.lobby = null;
+  app.matchStartedAt = performance.now();
+  app.screen = "playing";
+  if (flags.thisbug) {
+    // Lab 2: the naive wiring, kept behind a flag to demonstrate the bug. `ship.fire` is passed as a
+    // function value; the event system calls it with this = window, not the ship, and the first
+    // `this.#cooldown` throws. The game itself never does this: firing is a control read by the step.
+    const ship = world.get(world.players.get("p1").shipId);
+    window.addEventListener("keydown", ship.fire, { signal });
+    window.addEventListener(
+      "error",
+      (e) => app.hud.feed.push({ text: `this bug: ${e.message}`, at: world.time }),
+      {
+        signal,
+      },
+    );
+  }
+}
+
+function leaveMatch() {
+  app.match?.abort(); // sound and HUD listeners go away with it
+  app.world = null;
+  app.hud = null;
+  showLobby();
+}
+
+// UI keys (not game controls): Esc cancels loading / leaves the match, M mutes. Any key or click
+// also unlocks audio — browsers require a user gesture before an AudioContext may start.
+window.addEventListener("keydown", (e) => {
+  sound.unlock();
+  if (e.code === "Escape") {
+    if (app.screen === "loading" && app.load.phase === "loading") {
+      app.loadController.abort(new DOMException("Esc pressed", "AbortError"));
+    } else if (app.screen === "playing" && !flags.autostart) leaveMatch();
+  }
+  if (e.code === "KeyM" && app.screen === "playing") sound.toggleMute();
+});
+window.addEventListener("pointerdown", () => sound.unlock());
+// Polling an invisible lobby is wasted requests: pause it while the tab is hidden.
+document.addEventListener("visibilitychange", () => {
+  if (app.screen !== "lobby" || !app.lobby) return;
+  if (document.hidden) app.lobby.stop();
+  else app.lobby.start();
+});
+
+// ------------------------------------------------------------------ loop
 const frameTimes = new Float32Array(120);
 let frameHead = 0;
 let frameCount = 0;
+let paused = false;
+let showHud = true;
 
 function simulate(dt) {
   if (input.justPressed("KeyP")) paused = !paused;
   if (input.justPressed("KeyH")) showHud = !showHud;
   const controls = readControls(input);
   input.endStep();
-
+  const world = app.world;
+  if (app.screen !== "playing" || !world) return;
   if (paused) {
     for (const e of world) e.savePrevious(); // nothing moves, so nothing to interpolate
     return;
   }
-  const inputs = new Map([[me.id, controls]]);
+  const inputs = new Map([["p1", controls]]);
   for (const p of world.players.values()) if (p.bot) inputs.set(p.id, botControls(world, p.id));
   world.step(dt, inputs);
-  collectFeed(world.events);
-  probe?.onStep(dt, world.get(me.shipId), controls);
+  probe?.onStep(dt, world.get(world.players.get("p1").shipId), controls);
+}
+
+/** Arena background with the world transform applied; the caller must ctx.restore(). */
+function drawBackdrop(arena) {
+  const fit = fitArena(view, arena);
+  ctx.save();
+  ctx.translate(fit.offsetX, fit.offsetY);
+  ctx.scale(fit.scale, fit.scale);
+  ctx.beginPath();
+  ctx.rect(0, 0, arena.width, arena.height);
+  ctx.clip();
+  drawArena(ctx, arena);
 }
 
 function render(alpha) {
   frameCount += 1;
   if (flags.jankMs && frameCount % flags.jankEvery === 0) busyWait(flags.jankMs); // Lab 1, experiment 1
-
   const now = performance.now();
   ctx.clearRect(0, 0, view.width, view.height);
 
-  const fit = fitArena(view, world);
-  ctx.save();
-  ctx.translate(fit.offsetX, fit.offsetY);
-  ctx.scale(fit.scale, fit.scale);
-  ctx.beginPath();
-  ctx.rect(0, 0, world.width, world.height);
-  ctx.clip();
-  drawArena(ctx, world);
-  drawEntities(ctx, world, alpha, now);
+  if (app.screen === "loading") {
+    if (app.load.phase === "loading") app.load.elapsed = now - app.load.started;
+    const bottom = drawLoading(ctx, view, app.load, now);
+    overlay.style.setProperty("--retry-top", `${Math.round(bottom + 8)}px`);
+    return;
+  }
+  const world = app.world;
+  if (app.screen === "lobby" || !world) {
+    drawBackdrop(DEFAULT_ARENA);
+    ctx.restore();
+    return;
+  }
+
+  drawBackdrop(world);
+  drawEntities(ctx, world, alpha, now, app.assets?.sprites);
+  drawPopups(ctx, recent(app.hud.popups, world.time, 1.2));
   ctx.restore();
 
   if (showHud) {
-    const extra = [`entities  ${world.size}  (pairs ${world.stats.pairs})`];
+    const extra = [
+      `entities  ${world.size}  (pairs ${world.stats.pairs})`,
+      `sound     ${sound.muted ? "muted" : sound.state}`,
+    ];
     if (paused) extra.push("PAUSED (P)");
     if (flags.jankMs) extra.push(`jank      ${flags.jankMs} ms every ${flags.jankEvery} frames`);
     drawHud(ctx, loop.stats, extra);
     drawScoreboard(ctx, view, world);
     drawFrameGraph(ctx, view, frameTimes, frameHead);
-    drawFeed(
-      ctx,
-      view,
-      feed
-        .filter((f) => world.time - f.at < 4)
-        .map((f) => ({ text: f.text, age: world.time - f.at })),
-    );
+    const feed = recent(app.hud.feed, world.time, 4);
+    if (app.notice && now - app.matchStartedAt < 8000)
+      feed.unshift({ text: `⚠ ${app.notice}`, age: 0 });
+    drawFeed(ctx, view, feed);
     drawHelp(ctx, view);
   }
 }
@@ -122,16 +309,19 @@ const loop = createLoop({
 });
 loop.start();
 
-if (flags.thisbug) {
-  // Lab 2: the naive wiring, kept behind a flag to demonstrate the bug. `ship.fire` is passed as a
-  // function value; the event system calls it with this = window, not the ship, and the first
-  // `this.#cooldown` throws. The game itself never does this: firing is a control read by the step.
-  const ship = world.get(me.shipId);
-  window.addEventListener("keydown", ship.fire);
-  window.addEventListener("error", (e) => say(`this bug: ${e.message}`));
-}
-
 if (probe) {
   probe.startTimerProbe();
-  window.__dogfight = { loop, probe, flags, world, ship: () => world.get(me.shipId) };
+  window.__dogfight = {
+    loop,
+    probe,
+    flags,
+    app,
+    sound,
+    get world() {
+      return app.world;
+    },
+    ship: () => app.world?.get(app.world.players.get("p1").shipId),
+  };
 }
+
+boot();
