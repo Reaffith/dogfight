@@ -2,10 +2,10 @@
 
 A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
-Theme: spaceships in a wrap-around arena. After Lab 1 it is a single ship on a canvas, flown with the
-keyboard, driven by a fixed-timestep simulation.
+Theme: spaceships in a wrap-around arena. After Lab 2 you fly against a bot among drifting asteroids:
+shooting, collisions, damage, explosions, respawn, score, pickups and homing missiles.
 
-![The ship, the HUD (steps/s, frames/s, frame time) and the frame-time strip](docs/lab-01/game.png)
+![Homing bullets curving towards their targets; the scoreboard shows the active pickups](docs/lab-02/homing.png)
 
 ## Run it
 
@@ -20,14 +20,21 @@ npm run dev        # http://localhost:5173
 | ← → / A D | turn                          |
 | ↑ / W     | thrust                        |
 | ↓ / S     | brake (gentle reverse thrust) |
+| Space     | fire                          |
 | P         | pause the simulation          |
 | H         | hide / show the HUD           |
 
-| Script                              | What it does                                                      |
-| ----------------------------------- | ----------------------------------------------------------------- |
-| `npm run check`                     | Biome: lint + format check (`npm run format` fixes formatting)    |
-| `npm test`                          | `node --test`: loop, physics, input (21 tests, no browser needed) |
-| `npm run build` / `npm run preview` | production build / serve it on :4173                              |
+Pickups: **S** shield (no damage for 6 s), **R** rapid fire (6 s), **H** homing bullets (8 s).
+Asteroids with a red outline hunt ships.
+
+| Script                              | What it does                                                   |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `npm run check`                     | Biome: lint + format check (`npm run format` fixes formatting) |
+| `npm test`                          | `node --test`: 53 tests, no browser needed                     |
+| `npm run build` / `npm run preview` | production build / serve it on :4173                           |
+
+URL flags: `?seed=N` (world seed), `?sandbox` (Lab 1: one ship, empty arena), `?thisbug` (Lab 2 demo),
+`?jank=100`, `?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments).
 
 ## Layout
 
@@ -37,20 +44,31 @@ src/
   main.js                wires everything, starts the loop
   loop.js                createLoop({ step, simulate, render }) — rAF + clamped accumulator
   input.js               createInput(target) — closure over key state; readControls()
-  sim/ship.js            ship state + integrate(ship, controls, dt) — pure, no DOM
-  sim/arena.js           fixed 1600×900 world, wrap-around
-  render/canvas.js       DPR-aware, resizable canvas; fits the arena into the window
-  render/interpolate.js  lerp, shortest-arc angle lerp, lerp across the wrap seam
-  render/draw.js         arena, ship, HUD, frame-time strip
-  dev/experiments.js     URL flags for the Lab 1 experiments + measurement probe
+  sim/                   the simulation: no DOM, no Math.random, no clock
+    vector.js            Vector2 — immutable, pure methods
+    entity.js            class Entity — #id from a private static counter, pos/vel/angle/radius/kind
+    ship.js              class Ship extends Entity — Lab 1 physics, #hp, fire()
+    bullet.js asteroid.js pickup.js explosion.js   the other kinds, each `extends Entity`, one level
+    world.js             class World — Map<id, Entity>, deferred spawn/despawn, *ofKind, step()
+    collision.js         circle–circle on the torus; naive O(n²) pass returning pairs (swappable)
+    rules.js             what a collision means: damage, bounce, split, pickup
+    homing.js            homing component + system (bullets and asteroids)
+    players.js           players, safe spawn spots, kills, respawn after 2 s
+    game.js bot.js       a match: you + bot + asteroids + director; the bot's controls
+    arena.js random.js controls.js
+  render/                canvas setup, interpolation, drawing by kind, HUD
+  dev/experiments.js     URL flags + measurement probe
 test/                    node:test suites
-tools/                   fake-display driver, frame-rate table, browser measurements
-docs/lab-01/             measured results (results.json) and charts
+tools/                   fake display, frame-rate table, world benchmark, browser measurements
+docs/                    measured results and screenshots per lab
 ```
 
 ---
 
 ## Lab 1 — The Event Loop Is the Game Loop
+
+_Numbers in this section were measured at tag `lab-01` (one ship, no asteroids); since Lab 2 the
+experiments run with `?sandbox`, and `tools/framerate-table.js` checks the whole match._
 
 ### What I built
 
@@ -224,3 +242,177 @@ compute the same state from the same inputs, which only a fixed step guarantees.
   display. The renderer's job is only to blend the last two states with `alpha`.
 - Determinism is designed in: fixed `dt`, pure update function, fixed world size, no DOM or clock in the
   simulation. That is what will let the same code run on the server in Lab 5.
+
+---
+
+## Lab 2 — Objects, Prototypes, and `this`: The Entity Model
+
+### What I built
+
+| Class       | Extends  | Adds                                                                                                                                                                             |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Vector2`   | —        | immutable 2D vector: `add`, `sub`, `scale`, `dot`, `length`, `normalize`, `rotate`, `fromAngle`; never mutates `this` or the argument                                            |
+| `Entity`    | —        | `#id` from a private `static #nextId`, read-only `get id()`; `pos`, `vel`, `angle`, `radius`, `kind`, `alive`; default `update` (drift); `prevPos`/`prevAngle` for interpolation |
+| `Ship`      | `Entity` | Lab 1 physics (`integrate` is still a pure function), private `#hp` with `get hp()` and no setter, private `#cooldown`, `fire()`, `damage()`, effects from pickups               |
+| `Bullet`    | `Entity` | `ttl`, `damage`, `ownerId`                                                                                                                                                       |
+| `Asteroid`  | `Entity` | three sizes, private `#hp`, splits in two when destroyed                                                                                                                         |
+| `Pickup`    | `Entity` | stationary; carries a `pickup` component `{ effect, duration }`                                                                                                                  |
+| `Explosion` | `Entity` | 8–48 particles (plain objects), not collidable                                                                                                                                   |
+
+Inheritance is one level everywhere (a test checks `Object.getPrototypeOf(C.prototype) === Entity.prototype`
+for every class).
+
+**`World`** keeps entities in a `Map<id, Entity>`, is iterable (`*[Symbol.iterator]`), filters lazily with
+the generator `*ofKind(kind)`, and never changes the Map while iterating it: `despawn` only marks an
+entity dead and the sweep at the end of the step removes it; entities spawned during a step (bullets
+fired in `Ship.update`) wait in a pending list and join after the sweep. One step runs:
+
+```
+save previous state → apply controls → homing system → update all → wrap
+→ collision system (pairs) → collision rules → timers (respawn) → director → sweep dead → add pending
+```
+
+- **Collisions** (`sim/collision.js`) are a separate function: collidable entities in, overlapping pairs
+  out, circle–circle on the torus (two ships can touch through the seam). It is injected into `World`
+  (`new World({ broadphase })`), so Lab 7 can swap in a spatial hash. What a pair _means_ is in
+  `sim/rules.js`: a list of `{ name, match, apply }` checked in order — bullet hits (damage, no friendly
+  fire on yourself), ship rams asteroid (bounce + 25 damage), ship rams ship, asteroids bounce
+  (momentum is conserved, a test checks it), pickups.
+- **Damage and respawn:** `#hp` is private; `damage()` respects a short invulnerability after a hit and
+  after spawning. A destroyed ship becomes an `Explosion`, the killer gets +200 and the player respawns
+  after 2 s of _game_ time (`world.after(2, …)`, not `setTimeout`: pausing the game pauses the timer)
+  at a random spot ≥ 180 px from everything (or the roomiest of 40 tries). Asteroids give 20/50/100 by size. The scoreboard shows score,
+  kills, deaths, hp and active effects; a feed shows kills and pickups.
+- **The opponent** is a bot that produces the same controls object as the keyboard: it turns to the
+  nearest enemy ship (or asteroid), keeps its distance and fires when aligned.
+- **Determinism is kept:** the simulation has no `Math.random()` (a seeded PRNG lives in the world),
+  entities update in Map insertion order, and timers run on game time.
+
+![A kill: the bot's ship becomes an explosion, +200 in the feed, "respawning…" on the scoreboard](docs/lab-02/kill.png)
+
+### The `this` bug
+
+`Ship.fire()` uses `this` (`this.#cooldown`, `this.pos`, `this.world`). Wiring it to the keyboard the
+naive way:
+
+```js
+window.addEventListener("keydown", ship.fire); // passes the function, not the call
+```
+
+On the first key press the console shows
+`TypeError: Cannot read private member #cooldown from an object whose class did not declare it`
+(open the game with `?thisbug` and press any key — the error also appears in the feed).
+
+![?thisbug: the TypeError in the feed](docs/lab-02/thisbug.png)
+
+Why: `ship.fire` is just a function value; the object to the left of the dot is gone by the time it is
+called. `this` is decided at the call site, and `addEventListener` calls listeners with
+`this = currentTarget`, i.e. `window`. `window` has no `#cooldown`, so reading the private field throws.
+(Called as a plain `fire()` it would be `undefined` — classes and modules are strict.) Private fields
+make the bug loud; with a public `this.cooldown` it would silently read `window.cooldown` and misbehave.
+
+The fix I use: **don't pass the method at all.** Firing is a control (`controls.fire`), read by the
+simulation step and passed to `ship.update`, which calls `this.fire()` with the ship to the left of the
+dot. That also keeps the step deterministic and rate-limited by the cooldown. Where a callback is
+genuinely needed, the alternatives (all tested in `test/this-and-composition.test.js`):
+
+| Fix               | Code                                             | Downside                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| arrow wrapper     | `addEventListener("keydown", () => ship.fire())` | a new function each time you write it, so `removeEventListener` needs the same reference stored somewhere                                                                          |
+| `bind`            | `const fire = ship.fire.bind(ship)`              | a bound copy; `this` can never be changed again (not even by `.call`), and you still have to keep the reference to remove the listener                                             |
+| arrow class field | `fire = () => { … }`                             | one function object per instance instead of one on the prototype: 1,000 bullets → 1,000 copies; it is also not on the prototype, so `super.fire` and overriding behave differently |
+
+The same family of bug appears with timers: the respawn is `world.after(2, () => spawnShipFor(world, id))`,
+not a detached method.
+
+### Design write-up: composition instead of a deeper tree
+
+Two features of this lab cut across the class tree: **homing** (a bullet that steers, an asteroid that
+hunts ships) and **pickups** (stationary, collidable, not a ship). With inheritance alone the tree would
+have to look like this:
+
+```
+Entity
+├── MovingEntity
+│   ├── Bullet
+│   │   └── HomingBullet          ← homing logic, copy #1
+│   ├── Asteroid
+│   │   └── HuntingAsteroid       ← homing logic, copy #2 (or a shared HomingMovingEntity in between,
+│   │                                which then forces Ship to inherit homing it doesn't use)
+│   └── Ship
+└── StaticEntity
+    └── Pickup
+        ├── ShieldPickup
+        ├── RapidFirePickup
+        └── HomingPickup
+```
+
+Four levels, homing written twice (or pushed up into a class everybody inherits), a subclass per pickup
+effect, and the first new combination — an asteroid that drops a pickup when it breaks, a ship that is
+itself a prize — needs yet another branch or multiple inheritance, which JavaScript doesn't have.
+
+What I did instead (Nystrom's _Component_ pattern, the light version — components as fields, systems that
+look for them):
+
+- **`homing`** is plain data: `e.homing = homing({ targets, turnRate, range, ignorePlayer })`. One function,
+  `homingSystem(world, dt)`, steers every entity that has the field, whatever its class. Hunter asteroids
+  are ordinary `Asteroid`s with the component; bullets get it when the ship has the homing pickup; when a
+  hunter splits, the pieces copy the component (`{ ...parent.homing }`) — it is data, so copying is trivial.
+- **`pickup`** is plain data too: `{ effect, duration }`. The collision rule matches the _component_
+  (`b.pickup != null`), not the class, so any entity carrying it is collected — a test attaches it to an
+  asteroid and the ship picks it up. Effects are entries in `ship.effects` (a `Map` name → seconds left)
+  read where they matter: `damage()` checks `shield`, `fire()` checks `rapid` and `homing`.
+- **Collision behaviour is data:** the rules table pairs kinds/components with functions instead of
+  overriding `onCollide` in every subclass.
+
+Why this over the tree: each feature lives in one place; any combination is one more field, not one more
+class; the classes stay one level deep and small; and components are plain JSON-able data, which is
+exactly what Lab 5 has to send over the network. The cost: nothing stops a typo like `e.homnig` and
+systems must check `if (e.homing)` — Lab 6 (TypeScript) is where that gets types.
+
+### Determinism, again
+
+`node tools/framerate-table.js` now runs the whole match — you, the bot, asteroids, bullets, pickups — for
+5 s on fake displays and prints a fingerprint of the world:
+
+| Timestep                                 | 30 Hz                    | 60 Hz                    | 75 Hz                    | 120 Hz                   | 144 Hz                   | 240 Hz                   |
+| ---------------------------------------- | ------------------------ | ------------------------ | ------------------------ | ------------------------ | ------------------------ | ------------------------ |
+| fixed: `simulate` calls / score / digest | 300 / 190:0 / `0ed953bd` | 300 / 190:0 / `0ed953bd` | 300 / 190:0 / `0ed953bd` | 300 / 190:0 / `0ed953bd` | 300 / 190:0 / `0ed953bd` | 300 / 190:0 / `0ed953bd` |
+| variable: `simulate` calls / score       | 150 / 470:20             | 300 / 190:50             | 375 / 490:0              | 600 / 340:50             | 720 / 240:0              | 1200 / 240:0             |
+
+With a variable step even the score depends on the monitor.
+
+### World.step cost (baseline for Lab 7)
+
+`node tools/bench-world.js`, N small asteroids, naive O(n²) collisions, Node 22:
+
+| Entities | Pair checks | `World.step`, ms |
+| -------: | ----------: | ---------------: |
+|      100 |       4,950 |             0.14 |
+|      500 |     124,750 |             1.47 |
+|    1,000 |     499,500 |             5.81 |
+|    2,000 |   1,999,000 |             25.5 |
+|    5,000 |  12,497,500 |              157 |
+
+A real match has ~20–40 entities (≈0.01 ms per step), so O(n²) is fine for now; it stops fitting the
+16.7 ms frame somewhere between 1,000 and 2,000 entities.
+
+### Console experiments (Chromium 153)
+
+| Snippet                                                         | Result                                                                                                                                           |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `const b = Object.create(a)`, then change `a.hello`             | `b.hello()` returns the new value; `Object.hasOwn(b, "hello")` is `false` — lookup, not copy                                                     |
+| `class A { m() { return this } }; const m = new A().m; m()`     | `undefined` (default binding, strict); `m.call(a) === a`                                                                                         |
+| `const o = { "1": "x" }; o[1]` / `new Map([[1, "x"]]).get("1")` | `"x"` (object keys become strings) / `undefined` (Map keys keep their type)                                                                      |
+| `({})["constructor"]` / `new Map().get("constructor")`          | a function (inherited key!) / `undefined`                                                                                                        |
+| `new Ship()` chains                                             | `s → Ship.prototype → Entity.prototype → Object.prototype`; `Ship → Entity → Function.prototype`; `update` lives on `Ship.prototype`, not on `s` |
+| `Ship()` without `new`                                          | `TypeError: Class constructor Ship cannot be invoked without 'new'`                                                                              |
+
+### What I learned
+
+- `this` belongs to the call, not to the function. Passing `obj.method` around is passing a function
+  without its object; the private field turned that into an immediate, readable error.
+- Classes are a good fit for the shared core (identity, motion, update) and a bad fit for features that
+  cut across kinds; for those, data-only components plus systems are simpler and serialise for free.
+- A `Map` as the entity store gives a stable order (determinism), numeric keys and no inherited keys;
+  deferring spawn and despawn removes a whole class of "modified while iterating" bugs.
