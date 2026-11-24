@@ -1,0 +1,596 @@
+{
+  "date": "2026-11-24T00:41:00.529Z",
+  "timing": [
+    {
+      "latency": 0,
+      "mode": "concurrent",
+      "runs": [
+        34,
+        48,
+        36
+      ],
+      "median": 36
+    },
+    {
+      "latency": 0,
+      "mode": "sequential",
+      "runs": [
+        54,
+        61,
+        58
+      ],
+      "median": 58
+    },
+    {
+      "latency": 200,
+      "mode": "concurrent",
+      "runs": [
+        610,
+        614,
+        614
+      ],
+      "median": 614
+    },
+    {
+      "latency": 200,
+      "mode": "sequential",
+      "runs": [
+        2679,
+        2680,
+        2677
+      ],
+      "median": 2679
+    }
+  ],
+  "gallery": {
+    "404": {
+      "screen": "playing",
+      "phase": "done",
+      "message": "",
+      "elapsedMs": 63,
+      "notice": "Missing optional files, using fallbacks: sprites/fx.png (HTTP 404 Not Found for /assets/sprites/fx.png)",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 48
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 39
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 47
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 35
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "failed",
+          "attempts": 1,
+          "ms": 20
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 35
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 42
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 43
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 43
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 44
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 42
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 42
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 42
+        }
+      ],
+      "pageErrors": []
+    },
+    "spa": {
+      "screen": "playing",
+      "phase": "done",
+      "message": "",
+      "elapsedMs": 76,
+      "notice": "Missing optional files, using fallbacks: sprites/fx.png (/assets/sprites/fx.png: expected image/*, got text/html)",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 42
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 26
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 45
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 33
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "failed",
+          "attempts": 1,
+          "ms": 26
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 25
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 38
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 32
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 39
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 43
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 38
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 38
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 38
+        }
+      ],
+      "pageErrors": []
+    },
+    "timeout": {
+      "screen": "loading",
+      "phase": "error",
+      "message": "Network timeout: arenas/belt.json did not answer in time (3 attempts).",
+      "elapsedMs": 8271,
+      "notice": "",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 24
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 18
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 28
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 18
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 27
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 18
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 26
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 24
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 26
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 27
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 26
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "failed",
+          "attempts": 3,
+          "ms": 8237
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 25
+        }
+      ],
+      "pageErrors": []
+    },
+    "abort": {
+      "screen": "loading",
+      "phase": "aborted",
+      "message": "Loading cancelled (?fault=abort, 400 ms in). Press Retry to start again.",
+      "elapsedMs": 406,
+      "notice": "",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 99
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 98
+        }
+      ],
+      "after": {
+        "afterRetry": "lobby"
+      },
+      "pageErrors": []
+    },
+    "badjson": {
+      "screen": "loading",
+      "phase": "error",
+      "message": "Corrupt file: /assets/arenas/belt.json: invalid JSON (Unterminated string in JSON at position 86 (line 6 column 8)).",
+      "elapsedMs": 64,
+      "notice": "",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 34
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 31
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 38
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 30
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 34
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 30
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 31
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 34
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 41
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "aborted",
+          "attempts": 1,
+          "ms": 41
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 40
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "failed",
+          "attempts": 1,
+          "ms": 41
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 40
+        }
+      ],
+      "pageErrors": []
+    },
+    "flaky": {
+      "screen": "loading",
+      "phase": "loading",
+      "message": "sprites/ships.png: HTTP 503 Service Unavailable for /assets/sprites/ships.png — retry #2 in 210 ms",
+      "elapsedMs": 542,
+      "notice": "",
+      "items": [
+        {
+          "url": "sprites/ships.png",
+          "status": "retrying",
+          "attempts": 2,
+          "ms": 0
+        },
+        {
+          "url": "sprites/ships.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 162
+        },
+        {
+          "url": "sprites/rocks.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 174
+        },
+        {
+          "url": "sprites/rocks.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 169
+        },
+        {
+          "url": "sprites/fx.png",
+          "status": "done",
+          "attempts": 1,
+          "ms": 170
+        },
+        {
+          "url": "sprites/fx.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 167
+        },
+        {
+          "url": "sounds/fire.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 168
+        },
+        {
+          "url": "sounds/hit.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 316
+        },
+        {
+          "url": "sounds/explosion.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 329
+        },
+        {
+          "url": "sounds/pickup.wav",
+          "status": "done",
+          "attempts": 1,
+          "ms": 328
+        },
+        {
+          "url": "arenas/classic.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 326
+        },
+        {
+          "url": "arenas/belt.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 326
+        },
+        {
+          "url": "arenas/open.json",
+          "status": "done",
+          "attempts": 1,
+          "ms": 326
+        }
+      ],
+      "after": {
+        "finalScreen": "lobby",
+        "ships": {
+          "id": "ships.img",
+          "type": "image",
+          "url": "sprites/ships.png",
+          "required": true,
+          "group": "sprites",
+          "status": "done",
+          "ms": 542.9000000001397,
+          "attempts": 3,
+          "error": null,
+          "lastError": "HTTP 503 Service Unavailable for /assets/sprites/ships.png"
+        }
+      },
+      "pageErrors": []
+    },
+    "lobby-timeout": {
+      "status": "⚠ no answer in 2500 ms"
+    }
+  }
+}

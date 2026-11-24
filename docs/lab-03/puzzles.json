@@ -1,0 +1,37 @@
+[
+  {
+    "name": "await vs a .then chain",
+    "code": "async function load() { log(\"A\"); await null; log(\"B\"); await null; log(\"C\"); }\nPromise.resolve().then(() => log(\"D\")).then(() => log(\"E\"));\nload();\nlog(\"F\");",
+    "orders": {
+      "A F D B E C": 10
+    }
+  },
+  {
+    "name": "setTimeout inside .then",
+    "code": "setTimeout(() => log(\"T1\"), 0);\nPromise.resolve().then(() => {\n  log(\"P1\");\n  setTimeout(() => log(\"T2\"), 0);\n  queueMicrotask(() => log(\"M1\"));\n});\nlog(\"S\");",
+    "orders": {
+      "S P1 M1 T1 T2": 10
+    }
+  },
+  {
+    "name": "requestAnimationFrame, timers and microtasks",
+    "code": "requestAnimationFrame(() => {\n  log(\"R1\");\n  Promise.resolve().then(() => log(\"R1-micro\"));\n  setTimeout(() => log(\"R1-timer\"), 0);\n});\nrequestAnimationFrame(() => log(\"R2\"));\nsetTimeout(() => log(\"T\"), 0);\nPromise.resolve().then(() => log(\"M\"));\nlog(\"S\");",
+    "orders": {
+      "S M T R1 R1-micro R2 R1-timer": 10
+    }
+  },
+  {
+    "name": "an async function that returns a promise",
+    "code": "async function f() { return 1; }\nasync function g() { return Promise.resolve(2); }\nf().then((v) => log(\"f\" + v));\ng().then((v) => log(\"g\" + v));\nPromise.resolve().then(() => log(\"p1\")).then(() => log(\"p2\")).then(() => log(\"p3\"));",
+    "orders": {
+      "f1 p1 p2 g2 p3": 10
+    }
+  },
+  {
+    "name": "Promise.race: the loser keeps running",
+    "code": "const wait = (ms, v) => new Promise((r) => setTimeout(() => { log(\"timer \" + v); r(v); }, ms));\n(async () => {\n  const winner = await Promise.race([wait(30, \"slow\"), wait(10, \"fast\")]);\n  log(\"race \" + winner);\n})();\nlog(\"sync\");",
+    "orders": {
+      "sync timer fast race fast timer slow": 10
+    }
+  }
+]

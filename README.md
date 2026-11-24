@@ -2,10 +2,11 @@
 
 A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
-Theme: spaceships in a wrap-around arena. After Lab 2 you fly against a bot among drifting asteroids:
-shooting, collisions, damage, explosions, respawn, score, pickups and homing missiles.
+Theme: spaceships in a wrap-around arena. After Lab 3 the game loads its sprites and sounds behind a
+real progress bar, shows a lobby with rooms fetched over HTTP, and you fly against a bot among drifting
+asteroids: shooting with sound, collisions, explosions, respawn, score, pickups and homing missiles.
 
-![Homing bullets curving towards their targets; the scoreboard shows the active pickups](docs/lab-02/homing.png)
+![The match: sprites from the sheets, the scoreboard with an active pickup, the loop stats](docs/lab-03/game.png)
 
 ## Run it
 
@@ -15,14 +16,16 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-| Key       | Action                        |
-| --------- | ----------------------------- |
-| ← → / A D | turn                          |
-| ↑ / W     | thrust                        |
-| ↓ / S     | brake (gentle reverse thrust) |
-| Space     | fire                          |
-| P         | pause the simulation          |
-| H         | hide / show the HUD           |
+| Key       | Action                         |
+| --------- | ------------------------------ |
+| ← → / A D | turn                           |
+| ↑ / W     | thrust                         |
+| ↓ / S     | brake (gentle reverse thrust)  |
+| Space     | fire                           |
+| P         | pause the simulation           |
+| M         | mute / unmute                  |
+| H         | hide / show the HUD            |
+| Esc       | cancel loading / back to lobby |
 
 Pickups: **S** shield (no damage for 6 s), **R** rapid fire (6 s), **H** homing bullets (8 s).
 Asteroids with a red outline hunt ships.
@@ -30,11 +33,13 @@ Asteroids with a red outline hunt ships.
 | Script                              | What it does                                                   |
 | ----------------------------------- | -------------------------------------------------------------- |
 | `npm run check`                     | Biome: lint + format check (`npm run format` fixes formatting) |
-| `npm test`                          | `node --test`: 53 tests, no browser needed                     |
+| `npm test`                          | `node --test`: 74 tests, no browser needed                     |
 | `npm run build` / `npm run preview` | production build / serve it on :4173                           |
 
-URL flags: `?seed=N` (world seed), `?sandbox` (Lab 1: one ship, empty arena), `?thisbug` (Lab 2 demo),
-`?jank=100`, `?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments).
+URL flags: `?seed=N` (world seed), `?autostart` (skip the lobby), `?sandbox` (Lab 1: one ship, empty
+arena), `?thisbug` (Lab 2 demo), `?fault=404|spa|timeout|abort|badjson|flaky`, `?latency=MS`,
+`?sequential`, `?lobbyFault=slow|500` (Lab 3 failure gallery, dev/preview server only), `?jank=100`,
+`?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments).
 
 ## Layout
 
@@ -56,8 +61,14 @@ src/
     players.js           players, safe spawn spots, kills, respawn after 2 s
     game.js bot.js       a match: you + bot + asteroids + director; the bot's controls
     arena.js random.js controls.js
-  render/                canvas setup, interpolation, drawing by kind, HUD
-  dev/experiments.js     URL flags + measurement probe
+  assets/                loader.js (fetchJson, loadImage/Audio/Json, withRetry, loadAll), assets.js
+  audio/sound.js         Web Audio: unlock on gesture, decoded buffers, listens to world events
+  ui/hud.js              kill feed and score pop-ups, built from world events
+  lobby/                 lobby.js (class Lobby extends EventTarget, no DOM), lobby-view.js (DOM only)
+  render/                canvas setup, interpolation, drawing by kind (sprites or vector fallback), screens
+  dev/                   URL flags, measurement probe, fault injection
+public/assets/           manifest.json, sprite sheets + atlases, sounds, arenas (made by tools/make_assets.py)
+server/                  /api/rooms and the /__dev/ fault routes (Vite middleware for now; Lab 4: Node)
 test/                    node:test suites
 tools/                   fake display, frame-rate table, world benchmark, browser measurements
 docs/                    measured results and screenshots per lab
@@ -416,3 +427,172 @@ A real match has ~20–40 entities (≈0.01 ms per step), so O(n²) is fine for 
   cut across kinds; for those, data-only components plus systems are simpler and serialise for free.
 - A `Map` as the entity store gives a stable order (determinism), numeric keys and no inherited keys;
   deferring spawn and despawn removes a whole class of "modified while iterating" bugs.
+
+---
+
+## Lab 3 — Asynchronous JavaScript: Promises, async/await, and the Loading Screen
+
+### What I built
+
+**Asset pipeline** (`src/assets/loader.js`). `public/assets/manifest.json` lists 13 files — three sprite
+sheets with JSON atlases, four sounds, three arena definitions — each marked required or optional.
+
+- `fetchOk` is `fetch` plus the checks every caller needs: `res.ok` (fetch fulfils on a 404) and,
+  optionally, the content-type (see the SPA row of the gallery). `fetchJson` reads the body as a second
+  step and turns a parse failure into a `SyntaxError` that names the file.
+- `loadImage` (fetch → blob → `createImageBitmap`), `loadAudio` (fetch → `arrayBuffer` →
+  `decodeAudioData`), `loadJson` — each takes an `AbortSignal`.
+- `withRetry(fn, { attempts, baseMs, maxMs, timeoutMs, signal })`: each attempt gets its own
+  `AbortSignal.timeout`, combined with the caller's signal via `AbortSignal.any`. Retried: network
+  errors, timeouts, 5xx, 408, 429. Not retried: other 4xx, bad JSON, undecodable data, a wrong
+  content-type, the caller's abort. Waits use full jitter: `random() · min(maxMs, baseMs · 2^(n-1))`.
+- `loadAll(manifest, { onProgress, signal, sequential })`: `Promise.all` over the items, each wrapped so
+  it reports progress when it settles. A failed **required** item rejects with a `LoadError` and aborts
+  the remaining downloads (Promise.all cancels nothing by itself); a failed **optional** item is recorded
+  and its value is `null` — the game degrades instead of not starting.
+
+**Loading screen**: drawn on the canvas — a real bar (files settled / total), every file with its status,
+time and attempts, retry messages as they happen; on failure a **Retry** button; Esc cancels. The match
+only starts after `await loadGameAssets(...)`.
+
+**Sprites and sound.** `tools/make_assets.py` draws the sheets (ships, bullets, pickups / 24 asteroid
+frames / particles) at 2× for retina and synthesises the sounds; the renderer uses `drawImage` with source
+rectangles from the atlases and falls back to the Lab 2 vector drawing for any sheet that failed. Sound is
+Web Audio: the `AudioContext` exists from the start (decoding works while it is suspended), buffers are
+decoded during loading, and the first click or key press — the lobby's **Join** at the latest — resumes it.
+Each effect is an `AudioBufferSourceNode` → gain → stereo panner (panned by the event's x).
+
+**Event bus.** `World extends EventTarget` and dispatches `CustomEvent`s: `fired`, `hit`, `exploded`,
+`kill`, `score`, `pickup`. `audio/sound.js` and `ui/hud.js` subscribe; nothing in `src/sim/` imports them
+(a test scans every import in `sim/`). The listeners of a match are registered with one `AbortSignal`,
+so leaving the match removes all of them with a single `abort()`.
+
+**Lobby.** `GET /api/rooms` is served by `server/rooms.js`, mounted as Vite middleware (Lab 4 moves it
+into a Node server); player counts drift every 5 s. `class Lobby extends EventTarget` (no DOM) refreshes
+every 3 s while visible, gives every request a 2.5 s `AbortSignal.timeout`, aborts the previous request
+when a newer one starts, aborts everything in `stop()` — called on Join, and when the tab is hidden — and
+emits `loading`, `rooms`, `error`, `join`. `lobby-view.js` only renders those events and calls
+`lobby.join(roomId, name)`. Joining starts a local match in the room's arena (`classic`, `belt` or
+`open`, from the loaded arena files).
+
+![Loading screen mid-load (latency 400 ms per file)](docs/lab-03/loading.png)
+![Lobby](docs/lab-03/lobby.png)
+
+### Sequential vs concurrent loading
+
+`node tools/measure-loading.js` (Chromium 153 against `vite preview`, 3 runs each, median):
+
+| Per-file latency        | Concurrent (`Promise.all`) | Sequential (`await` in a loop) |
+| ----------------------- | -------------------------: | -----------------------------: |
+| none (localhost)        |                      36 ms |                          58 ms |
+| 200 ms (`?latency=200`) |                 **614 ms** |                   **2,679 ms** |
+
+Sequential is 13 × ~205 ms. Concurrent is not ~205 ms but three times that: the dev/preview server
+speaks HTTP/1.1, where Chromium opens at most 6 connections per host, so 13 files go in three waves
+(the loading screen shows them finishing in groups of six). Over HTTP/2 they would all share one
+connection. On localhost the difference is small because there is almost nothing to wait for.
+
+### Five ordering puzzles
+
+Each was run 10 times in Chromium (`node tools/run-puzzles.js`, results in `docs/lab-03/puzzles.json`);
+every run gave the same order.
+
+1. **`await` vs a `.then` chain**
+
+   ```js
+   async function load() { log("A"); await null; log("B"); await null; log("C"); }
+   Promise.resolve().then(() => log("D")).then(() => log("E"));
+   load();
+   log("F");
+   ```
+
+   **`A F D B E C`** — D is queued first; `await null` queues B behind it; each continuation queues the
+   next only when it runs, so the two chains alternate.
+2. **`setTimeout` inside `.then`**
+
+   ```js
+   setTimeout(() => log("T1"), 0);
+   Promise.resolve().then(() => { log("P1"); setTimeout(() => log("T2"), 0); queueMicrotask(() => log("M1")); });
+   log("S");
+   ```
+
+   **`S P1 M1 T1 T2`** — M1 joins the microtask queue that is still draining; T2 is a task scheduled after
+   T1 was.
+3. **`requestAnimationFrame`, timers and microtasks**
+
+   ```js
+   requestAnimationFrame(() => {
+     log("R1");
+     Promise.resolve().then(() => log("R1-micro"));
+     setTimeout(() => log("R1-timer"), 0);
+   });
+   requestAnimationFrame(() => log("R2"));
+   setTimeout(() => log("T"), 0);
+   Promise.resolve().then(() => log("M"));
+   log("S");
+   ```
+
+   **`S M T R1 R1-micro R2 R1-timer`** — the timer task runs before the next rendering step; microtasks run
+   after _each_ rAF callback (R1-micro before R2); a timer set inside rAF waits until after the frame.
+4. **An async function that returns a promise**
+
+   ```js
+   async function f() { return 1; }
+   async function g() { return Promise.resolve(2); }
+   f().then((v) => log("f" + v));
+   g().then((v) => log("g" + v));
+   Promise.resolve().then(() => log("p1")).then(() => log("p2")).then(() => log("p3"));
+   ```
+
+   **`f1 p1 p2 g2 p3`** — returning a promise from an `async` function costs two extra microtask hops
+   (resolve-thenable job, then the inner `.then`), so g2 lands two ticks after f1.
+5. **`Promise.race`: the loser keeps running**
+
+   ```js
+   const wait = (ms, v) => new Promise((r) => setTimeout(() => { log("timer " + v); r(v); }, ms));
+   (async () => { const winner = await Promise.race([wait(30, "slow"), wait(10, "fast")]); log("race " + winner); })();
+   log("sync");
+   ```
+
+   **`sync, timer fast, race fast, timer slow`** — race settles with the first, but nothing is cancelled:
+   the slow timer still fires. That's why the loader uses `AbortSignal`, not `race`, for timeouts.
+
+### Failure gallery
+
+Every case runs against the real preview server with fault routes from `server/dev-faults.js`
+(`?fault=…`); screenshots in `docs/lab-03/`. In no case does the page throw.
+
+| Fault                                                | What happens                                                                                                                                   | Outcome                                                                                                                                                         |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `404` — `fx.png` answers 404                         | `HttpError 404`, not retried (1 attempt); fx is optional                                                                                       | game starts with vector particles; notice "Missing optional files … HTTP 404" ([shot](docs/lab-03/fault-404.png))                                               |
+| `spa` — `fx.png` points to a file that doesn't exist | the server's SPA fallback answers **200 + index.html**; `res.ok` passes, the content-type check catches it (`expected image/*, got text/html`) | same graceful start ([shot](docs/lab-03/fault-spa.png)) — found while building the 404 case: without the check the error was a confusing "could not be decoded" |
+| `timeout` — `belt.json` answers after 10 s           | each attempt times out at 2.5 s, 3 attempts with backoff, then `LoadError`                                                                     | "Network timeout: arenas/belt.json did not answer in time (3 attempts)" after 8.3 s + **Retry** ([shot](docs/lab-03/fault-timeout.png))                         |
+| `abort` — cancelled 400 ms in (or Esc)               | every in-flight download aborted, items marked ⊘                                                                                               | "Loading cancelled" + **Retry**; Retry loads everything and opens the lobby ([shot](docs/lab-03/fault-abort.png))                                               |
+| `badjson` — `belt.json` truncated                    | `SyntaxError`, not retried; required → the other downloads are aborted                                                                         | "Corrupt file: … Unterminated string in JSON at position 86" + **Retry** ([shot](docs/lab-03/fault-badjson.png))                                                |
+| `flaky` — `ships.png` answers 503 twice              | retried with backoff, succeeds on attempt 3                                                                                                    | the player sees "retry #2 in 210 ms", then the lobby ([shot](docs/lab-03/fault-flaky.png))                                                                      |
+| `lobbyFault=slow` — `/api/rooms` answers after 8 s   | 2.5 s `AbortSignal.timeout` on the request                                                                                                     | lobby shows "⚠ no answer in 2500 ms" and keeps polling ([shot](docs/lab-03/fault-lobby-timeout.png))                                                            |
+
+![Timeout: three attempts, then Retry](docs/lab-03/fault-timeout.png)
+
+### Tests
+
+74 tests (`npm test`). New for this lab: `fetch` fulfils on 404 and `fetchOk` rejects; bad JSON is a
+`SyntaxError`; the retry table; 503→503→200 succeeds with waits of 250 and 400 ms (jitter pinned);
+a 404 is tried once; per-attempt timeouts are retried and then given up; abort during backoff stops at
+once; `loadAll` concurrent ≈ slowest item and sequential ≈ sum; optional failures degrade, a required one
+aborts its siblings; the lobby's timeout, abort-on-stop, interval, supersede and join validation; world
+events; the "sim imports nothing outside sim/" scan. One Node detail found on the way: the timer behind
+`AbortSignal.timeout` doesn't keep Node's event loop alive, so a test whose only pending work is a hung
+request finishes before the timeout fires — the fake request has to hold a timer of its own.
+
+### What I learned
+
+- `fetch` has two steps and two kinds of failure: the promise rejects only when there was no response
+  (network, abort); every status, including 404 and 500, is a fulfilled response that has to be checked.
+  And even a 200 can be the wrong file.
+- Promises can't be cancelled; the work can. One `AbortSignal` threads through fetch, my own
+  functions, timers and even `addEventListener`, and `AbortSignal.timeout` / `AbortSignal.any` compose.
+- `Promise.all` is for "all or nothing" and says nothing until the end; progress needs per-item
+  wrapping, partial failure needs a decision per item, and fail-fast needs an explicit abort.
+- An event bus keeps the simulation pure: it announces what happened; sound and HUD decide what to do
+  with it — and they can be detached in one call.
