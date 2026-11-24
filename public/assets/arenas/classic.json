@@ -1,0 +1,11 @@
+{
+  "id": "classic",
+  "name": "Classic",
+  "width": 1600,
+  "height": 900,
+  "asteroids": 5,
+  "hunters": 1,
+  "rockBudget": 20,
+  "pickupEvery": 9,
+  "maxPickups": 2
+}

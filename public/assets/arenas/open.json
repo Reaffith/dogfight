@@ -1,0 +1,11 @@
+{
+  "id": "open",
+  "name": "Open Space",
+  "width": 2000,
+  "height": 1125,
+  "asteroids": 3,
+  "hunters": 0,
+  "rockBudget": 12,
+  "pickupEvery": 12,
+  "maxPickups": 2
+}

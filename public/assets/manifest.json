@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "ships.img",
+      "type": "image",
+      "url": "sprites/ships.png",
+      "required": true,
+      "group": "sprites"
+    },
+    {
+      "id": "ships.atlas",
+      "type": "json",
+      "url": "sprites/ships.json",
+      "required": true,
+      "group": "sprites"
+    },
+    {
+      "id": "rocks.img",
+      "type": "image",
+      "url": "sprites/rocks.png",
+      "required": false,
+      "group": "sprites"
+    },
+    {
+      "id": "rocks.atlas",
+      "type": "json",
+      "url": "sprites/rocks.json",
+      "required": false,
+      "group": "sprites"
+    },
+    {
+      "id": "fx.img",
+      "type": "image",
+      "url": "sprites/fx.png",
+      "required": false,
+      "group": "sprites"
+    },
+    {
+      "id": "fx.atlas",
+      "type": "json",
+      "url": "sprites/fx.json",
+      "required": false,
+      "group": "sprites"
+    },
+    {
+      "id": "sfx.fire",
+      "type": "audio",
+      "url": "sounds/fire.wav",
+      "required": false,
+      "group": "sounds"
+    },
+    {
+      "id": "sfx.hit",
+      "type": "audio",
+      "url": "sounds/hit.wav",
+      "required": false,
+      "group": "sounds"
+    },
+    {
+      "id": "sfx.explosion",
+      "type": "audio",
+      "url": "sounds/explosion.wav",
+      "required": false,
+      "group": "sounds"
+    },
+    {
+      "id": "sfx.pickup",
+      "type": "audio",
+      "url": "sounds/pickup.wav",
+      "required": false,
+      "group": "sounds"
+    },
+    {
+      "id": "arena.classic",
+      "type": "json",
+      "url": "arenas/classic.json",
+      "required": true,
+      "group": "arenas"
+    },
+    {
+      "id": "arena.belt",
+      "type": "json",
+      "url": "arenas/belt.json",
+      "required": true,
+      "group": "arenas"
+    },
+    {
+      "id": "arena.open",
+      "type": "json",
+      "url": "arenas/open.json",
+      "required": true,
+      "group": "arenas"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "belt",
+  "name": "Asteroid Belt",
+  "width": 1600,
+  "height": 900,
+  "asteroids": 9,
+  "hunters": 2,
+  "rockBudget": 36,
+  "pickupEvery": 7,
+  "maxPickups": 3
+}
