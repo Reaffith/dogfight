@@ -1,7 +1,9 @@
+import { Vector2 } from "./vector.js";
+
 /**
  * The arena has a fixed size in world units, independent of the window: resizing the browser or
  * playing on a phone must not change the physics (and in Lab 5 every client shares one world).
- * The renderer scales this rectangle to fit the canvas.
+ * The renderer scales this rectangle to fit the canvas. Topologically it is a torus.
  */
 export const ARENA = Object.freeze({ width: 1600, height: 900 });
 
@@ -10,10 +12,21 @@ export function wrapCoord(v, size) {
   return ((v % size) + size) % size;
 }
 
-/** Torus topology: leaving through one edge brings the ship back through the opposite edge. */
-export function wrap(entity, arena = ARENA) {
-  const x = wrapCoord(entity.x, arena.width);
-  const y = wrapCoord(entity.y, arena.height);
-  if (x === entity.x && y === entity.y) return entity;
-  return { ...entity, x, y };
+/** Leaving through one edge brings you back through the opposite edge. */
+export function wrapPosition(pos, arena = ARENA) {
+  const x = wrapCoord(pos.x, arena.width);
+  const y = wrapCoord(pos.y, arena.height);
+  return x === pos.x && y === pos.y ? pos : new Vector2(x, y);
+}
+
+/** Shortest difference along one wrapping axis, in (-size/2, size/2]. */
+export function wrapDelta(d, size) {
+  if (d > size / 2) return d - size;
+  if (d <= -size / 2) return d + size;
+  return d;
+}
+
+/** Shortest vector from `a` to `b` on the torus (through an edge if that is shorter). */
+export function torusDelta(a, b, arena = ARENA) {
+  return new Vector2(wrapDelta(b.x - a.x, arena.width), wrapDelta(b.y - a.y, arena.height));
 }

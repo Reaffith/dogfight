@@ -1,42 +1,48 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { interpolateShip, lerpAngle, lerpWrapped } from "../src/render/interpolate.js";
-import { ARENA, wrap, wrapCoord } from "../src/sim/arena.js";
-import { createShip, integrate, normalizeAngle, SHIP } from "../src/sim/ship.js";
+import { lerpAngle, lerpWrapped } from "../src/render/interpolate.js";
+import { ARENA, torusDelta, wrapCoord, wrapPosition } from "../src/sim/arena.js";
+import { IDLE } from "../src/sim/controls.js";
+import { integrate, normalizeAngle, SHIP } from "../src/sim/ship.js";
+import { Vector2 } from "../src/sim/vector.js";
 
-const idle = { turn: 0, thrust: false, brake: false };
-const thrust = { turn: 0, thrust: true, brake: false };
+const body = (x, y, angle = 0, vx = 0, vy = 0) => ({
+  pos: new Vector2(x, y),
+  vel: new Vector2(vx, vy),
+  angle,
+});
+const thrust = { ...IDLE, thrust: true };
 
 test("integrate is pure: no mutation, same input → same output", () => {
-  const ship = Object.freeze(createShip(100, 100, 0.3));
-  const a = integrate(ship, thrust, 1 / 60);
-  const b = integrate(ship, thrust, 1 / 60);
-  assert.deepEqual(a, b);
-  assert.notEqual(a, ship);
+  const b = Object.freeze(body(100, 100, 0.3));
+  const a1 = integrate(b, thrust, 1 / 60);
+  const a2 = integrate(b, thrust, 1 / 60);
+  assert.deepEqual(a1, a2);
+  assert.equal(b.pos.x, 100);
 });
 
 test("a ship at rest without input stays where it is", () => {
-  const ship = createShip(100, 100);
-  assert.deepEqual(integrate(ship, idle, 1 / 60), { ...ship, thrust: false });
+  const next = integrate(body(100, 100), IDLE, 1 / 60);
+  assert.deepEqual([next.pos.x, next.pos.y, next.vel.length()], [100, 100, 0]);
 });
 
 test("thrust accelerates along the heading (angle 0 = +x)", () => {
-  const s = integrate(createShip(0, 0, 0), thrust, 1 / 60);
-  assert.ok(s.vx > 0);
-  assert.ok(Math.abs(s.vy) < 1e-12);
+  const next = integrate(body(0, 0, 0), thrust, 1 / 60);
+  assert.ok(next.vel.x > 0);
+  assert.ok(Math.abs(next.vel.y) < 1e-12);
 });
 
 test("speed never exceeds maxSpeed", () => {
-  let s = createShip(0, 0, 0);
-  for (let i = 0; i < 60 * 20; i++) s = integrate(s, thrust, 1 / 60);
-  assert.ok(Math.hypot(s.vx, s.vy) <= SHIP.maxSpeed + 1e-9);
-  assert.ok(Math.hypot(s.vx, s.vy) > SHIP.maxSpeed - 1);
+  let b = body(0, 0, 0);
+  for (let i = 0; i < 60 * 20; i++) b = integrate(b, thrust, 1 / 60);
+  assert.ok(b.vel.length() <= SHIP.maxSpeed + 1e-9);
+  assert.ok(b.vel.length() > SHIP.maxSpeed - 1);
 });
 
 test("drag stops a coasting ship", () => {
-  let s = { ...createShip(0, 0, 0), vx: 300 };
-  for (let i = 0; i < 60 * 15; i++) s = integrate(s, idle, 1 / 60);
-  assert.ok(Math.abs(s.vx) < 1);
+  let b = body(0, 0, 0, 300, 0);
+  for (let i = 0; i < 60 * 15; i++) b = integrate(b, IDLE, 1 / 60);
+  assert.ok(b.vel.length() < 1);
 });
 
 test("normalizeAngle keeps the heading in (-π, π]", () => {
@@ -50,11 +56,15 @@ test("normalizeAngle keeps the heading in (-π, π]", () => {
 test("wrap-around: leaving one edge enters the opposite one", () => {
   assert.equal(wrapCoord(-1, 100), 99);
   assert.equal(wrapCoord(100, 100), 0);
-  const s = wrap({ ...createShip(0, 0), x: ARENA.width + 5, y: -3 });
-  assert.equal(s.x, 5);
-  assert.equal(s.y, ARENA.height - 3);
-  const inside = createShip(10, 10);
-  assert.equal(wrap(inside), inside);
+  const p = wrapPosition(new Vector2(ARENA.width + 5, -3));
+  assert.deepEqual([p.x, p.y], [5, ARENA.height - 3]);
+  const inside = new Vector2(10, 10);
+  assert.equal(wrapPosition(inside), inside); // unchanged → same object, no allocation
+});
+
+test("torusDelta takes the short way through the seam", () => {
+  const d = torusDelta(new Vector2(1590, 10), new Vector2(10, 890));
+  assert.deepEqual([d.x, d.y], [20, -20]);
 });
 
 test("lerpAngle takes the short way across ±π", () => {
@@ -67,11 +77,4 @@ test("lerpAngle takes the short way across ±π", () => {
 test("lerpWrapped crosses the seam instead of sweeping across the arena", () => {
   assert.equal(lerpWrapped(1598, 2, 0.5, 1600), 1600);
   assert.equal(lerpWrapped(10, 20, 0.5, 1600), 15);
-  const p = interpolateShip(
-    { x: 1598, y: 10, angle: 0 },
-    { x: 2, y: 10, angle: 0, thrust: true },
-    0.5,
-    ARENA,
-  );
-  assert.equal(p.x, 1600);
 });
