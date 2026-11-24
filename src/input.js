@@ -65,5 +65,6 @@ export function readControls(input) {
     turn: (right ? 1 : 0) - (left ? 1 : 0),
     thrust: input.isDown("ArrowUp") || input.isDown("KeyW"),
     brake: input.isDown("ArrowDown") || input.isDown("KeyS"),
+    fire: input.isDown("Space"),
   };
 }

@@ -59,5 +59,5 @@ test("readControls maps keys to a plain object", () => {
   const input = createInput(t);
   t.dispatchEvent(key("keydown", "KeyW"));
   t.dispatchEvent(key("keydown", "ArrowLeft"));
-  assert.deepEqual(readControls(input), { turn: -1, thrust: true, brake: false });
+  assert.deepEqual(readControls(input), { turn: -1, thrust: true, brake: false, fire: false });
 });

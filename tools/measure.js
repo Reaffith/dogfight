@@ -63,7 +63,7 @@ async function openGame(browser, query, { throttle = 1 } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
   await page.addInitScript(INIT);
-  await page.goto(`${BASE}/?probe${query ? `&${query}` : ""}`);
+  await page.goto(`${BASE}/?probe&sandbox${query ? `&${query}` : ""}`);
   await page.waitForFunction(() => window.__dogfight?.loop.stats.totalFrames > 30);
   const cdp = await context.newCDPSession(page);
   if (throttle !== 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -180,7 +180,7 @@ async function backgroundRun(scheduler) {
     "--no-default-browser-check",
     "--window-size=1280,800",
     ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
-    `${BASE}/?probe${query}`,
+    `${BASE}/?probe&sandbox${query}`,
   ];
   const proc = spawn(chromium.executablePath(), args, { stdio: "ignore" });
   try {

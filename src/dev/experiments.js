@@ -6,6 +6,9 @@
  *   ?scheduler=interval  setInterval(frame, 16) instead of rAF             (experiment 2)
  *   ?timestep=variable   simulate(dt) once per frame, no accumulator       (experiment 3)
  *   ?probe               expose window.__dogfight for automated measurements
+ *   ?sandbox             Lab 1 arena: one ship in the centre, no asteroids, no bot
+ *   ?thisbug             Lab 2: wire ship.fire to keydown the naive way and show the TypeError
+ *   ?seed=N              world seed (default 2026)
  */
 export function readFlags(search) {
   const q = new URLSearchParams(search);
@@ -15,6 +18,9 @@ export function readFlags(search) {
     scheduler: q.get("scheduler") === "interval" ? "interval" : "raf",
     timestep: q.get("timestep") === "variable" ? "variable" : "fixed",
     probe: q.has("probe"),
+    sandbox: q.has("sandbox"),
+    thisbug: q.has("thisbug"),
+    seed: Number(q.get("seed")) || 2026,
   };
 }
 
@@ -45,18 +51,19 @@ export function createProbe() {
       if (frames.length < 50000) frames.push([now, deltaMs, steps, workMs]);
     },
     onStep(dt, ship, controls) {
+      if (!ship) return;
       if (controls.thrust && !thrust) thrust = { steps: 0, simTime: 0, odometer: 0, result: null };
       if (!thrust || thrust.result) return;
       thrust.steps += 1;
       thrust.simTime += dt;
-      thrust.odometer += Math.hypot(ship.vx, ship.vy) * dt;
+      thrust.odometer += ship.vel.length() * dt;
       if (thrust.simTime >= 5 - 1e-9) {
         thrust.result = {
           steps: thrust.steps,
           simTime: thrust.simTime,
-          x: ship.x,
-          y: ship.y,
-          speed: Math.hypot(ship.vx, ship.vy),
+          x: ship.pos.x,
+          y: ship.pos.y,
+          speed: ship.vel.length(),
           odometer: thrust.odometer,
         };
         console.log("[probe] 5 s of thrust:", JSON.stringify(thrust.result));

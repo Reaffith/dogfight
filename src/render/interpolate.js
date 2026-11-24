@@ -22,13 +22,3 @@ export function lerpWrapped(a, b, t, size) {
   else if (d < -size / 2) d += size;
   return a + d * t;
 }
-
-/** State to draw: previous and current simulation states blended by alpha. */
-export function interpolateShip(prev, curr, alpha, arena) {
-  return {
-    x: lerpWrapped(prev.x, curr.x, alpha, arena.width),
-    y: lerpWrapped(prev.y, curr.y, alpha, arena.height),
-    angle: lerpAngle(prev.angle, curr.angle, alpha),
-    thrust: curr.thrust,
-  };
-}

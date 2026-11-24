@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLoop } from "../src/loop.js";
-import { runOnFakeDisplay } from "../tools/fake-display.js";
+import { runOnFakeDisplay, snapshot } from "../tools/fake-display.js";
 
 const RATES = [30, 60, 75, 120, 144, 240];
 
@@ -14,7 +14,7 @@ test("fixed step: the same number of simulate calls on every refresh rate", () =
   }
 });
 
-test("fixed step: identical ship state after 300 steps at 30…240 Hz, with and without jitter", () => {
+test("fixed step: identical world (ships, bot, asteroids, bullets, scores) after 300 steps at 30…240 Hz", () => {
   const reference = runOnFakeDisplay(60, { seconds: 5.2 }).captured;
   assert.ok(reference);
   for (const hz of RATES) {
@@ -28,7 +28,7 @@ test("fixed step: identical ship state after 300 steps at 30…240 Hz, with and 
 test("variable step: the trajectory depends on the refresh rate", () => {
   const a = runOnFakeDisplay(30, { seconds: 5, timestep: "variable" });
   const b = runOnFakeDisplay(144, { seconds: 5, timestep: "variable" });
-  assert.notDeepEqual(a.ship, b.ship);
+  assert.notDeepEqual(snapshot(a.world), snapshot(b.world));
   assert.equal(a.simulateCalls, 150);
   assert.equal(b.simulateCalls, 720);
 });

@@ -1,16 +1,9 @@
-const GRID = 100; // world px between grid lines
+import { wrapCoord } from "../sim/arena.js";
+import { mulberry32 } from "../sim/random.js";
+import { lerpAngle, lerpWrapped } from "./interpolate.js";
 
-/** Small seeded PRNG (mulberry32): the starfield is the same on every load. */
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const GRID = 100; // world px between grid lines
+const FONT = "ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
 
 // Module scope runs once, however many files import draw.js: the stars are generated once.
 const STARS = (() => {
@@ -22,6 +15,13 @@ const STARS = (() => {
     alpha: 0.25 + rand() * 0.6,
   }));
 })();
+
+export const PLAYER_COLORS = {
+  p1: { fill: "#d8e6ff", stroke: "#7fb3ff", cockpit: "#2d6cdf" },
+  bot: { fill: "#ffd9c2", stroke: "#eb6834", cockpit: "#9c3a12" },
+};
+const EFFECT_COLORS = { shield: "#5ce1e6", rapid: "#ffd166", homing: "#e36ad6" };
+const EFFECT_LETTERS = { shield: "S", rapid: "R", homing: "H" };
 
 /** Background, grid and stars in world coordinates (the caller has applied the arena transform). */
 export function drawArena(ctx, arena) {
@@ -51,9 +51,23 @@ export function drawArena(ctx, arena) {
   ctx.strokeRect(1, 1, arena.width - 2, arena.height - 2);
 }
 
+/**
+ * Calls `draw(x, y)` at the entity's position and, near an edge, at its copies on the other side:
+ * on a torus an object half-way through the seam is visible on both edges.
+ */
+function drawWrapped(arena, x, y, reach, draw) {
+  const xs = [x];
+  const ys = [y];
+  if (x < reach) xs.push(x + arena.width);
+  if (x > arena.width - reach) xs.push(x - arena.width);
+  if (y < reach) ys.push(y + arena.height);
+  if (y > arena.height - reach) ys.push(y - arena.height);
+  for (const cx of xs) for (const cy of ys) draw(cx, cy);
+}
+
 /** The hull is drawn at the origin pointing along +x; translate/rotate place it in the world. */
-function drawHull(ctx, ship, time) {
-  if (ship.thrust) {
+function drawHull(ctx, thrust, colors, time) {
+  if (thrust) {
     const flicker = 14 + 6 * Math.sin(time * 0.045) + 3 * Math.sin(time * 0.11);
     ctx.fillStyle = "#ffb347";
     ctx.beginPath();
@@ -70,8 +84,8 @@ function drawHull(ctx, ship, time) {
     ctx.closePath();
     ctx.fill();
   }
-  ctx.fillStyle = "#d8e6ff";
-  ctx.strokeStyle = "#7fb3ff";
+  ctx.fillStyle = colors.fill;
+  ctx.strokeStyle = colors.stroke;
   ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.beginPath();
@@ -82,35 +96,168 @@ function drawHull(ctx, ship, time) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#2d6cdf";
+  ctx.fillStyle = colors.cockpit;
   ctx.beginPath();
   ctx.ellipse(4, 0, 5, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
-/**
- * Draws the ship; near an edge it is also drawn on the opposite side, so on a torus it slides
- * through the seam instead of popping from one edge to the other.
- */
-export function drawShip(ctx, ship, arena, radius, time) {
-  const xs = [ship.x];
-  const ys = [ship.y];
-  if (ship.x < radius * 2) xs.push(ship.x + arena.width);
-  if (ship.x > arena.width - radius * 2) xs.push(ship.x - arena.width);
-  if (ship.y < radius * 2) ys.push(ship.y + arena.height);
-  if (ship.y > arena.height - radius * 2) ys.push(ship.y - arena.height);
-  for (const x of xs) {
-    for (const y of ys) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ship.angle);
-      drawHull(ctx, ship, time);
-      ctx.restore();
+function drawShipEntity(ctx, e, x, y, angle, arena, time) {
+  const colors = PLAYER_COLORS[e.playerId] ?? PLAYER_COLORS.p1;
+  const blink = e.invulnerable > 0 && Math.floor(time / 90) % 2 === 0;
+  drawWrapped(arena, x, y, 40, (cx, cy) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (e.effects?.has("shield")) {
+      ctx.strokeStyle = EFFECT_COLORS.shield;
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 0.01);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.rotate(angle);
+    if (blink) ctx.globalAlpha = 0.35;
+    drawHull(ctx, e.thrust, colors, time);
+    ctx.restore();
+  });
+}
+
+function drawBullet(ctx, e, x, y, angle, arena) {
+  const color = e.homing ? EFFECT_COLORS.homing : e.ownerId === "bot" ? "#ff9b6a" : "#fff3b0";
+  drawWrapped(arena, x, y, 12, (cx, cy) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(3, 0);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+// Asteroid outlines are generated once per asteroid from its shape seed; the cache forgets an
+// asteroid as soon as nothing else references it (WeakMap keys don't keep objects alive).
+const outlines = new WeakMap();
+function outlineOf(e) {
+  let pts = outlines.get(e);
+  if (!pts) {
+    const rand = mulberry32(e.shape);
+    const n = 9 + Math.floor(rand() * 4);
+    pts = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const r = e.radius * (0.78 + rand() * 0.3);
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    outlines.set(e, pts);
+  }
+  return pts;
+}
+
+function drawAsteroid(ctx, e, x, y, angle, arena) {
+  const pts = outlineOf(e);
+  drawWrapped(arena, x, y, e.radius + 4, (cx, cy) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#2a2f3d";
+    ctx.strokeStyle = e.homing ? "#ff6b6b" : "#9aa3b5";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (const [px, py] of pts.slice(1)) ctx.lineTo(px, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawPickup(ctx, e, x, y, _angle, arena, time) {
+  const effect = e.pickup.effect;
+  if (e.ttl < 3 && Math.floor(time / 150) % 2 === 0) return; // about to vanish
+  const pulse = 1 + 0.12 * Math.sin(time * 0.006);
+  drawWrapped(arena, x, y, e.radius + 6, (cx, cy) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = "rgba(11, 16, 32, 0.85)";
+    ctx.strokeStyle = EFFECT_COLORS[effect];
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = EFFECT_COLORS[effect];
+    ctx.font = `bold 15px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(EFFECT_LETTERS[effect], 0, 1);
+    ctx.restore();
+  });
+}
+
+function drawExplosion(ctx, e, arena) {
+  const hot = e.tint === "ship";
+  for (const p of e.particles) {
+    if (p.life <= 0) continue;
+    const a = Math.min(1, p.life / (e.duration * 0.6));
+    ctx.fillStyle = hot
+      ? `rgba(255, ${Math.round(150 + 100 * a)}, ${Math.round(70 * a)}, ${a})`
+      : `rgba(170, 178, 195, ${a})`;
+    const s = hot ? 3 : 2.5;
+    ctx.fillRect(wrapCoord(p.x, arena.width) - s / 2, wrapCoord(p.y, arena.height) - s / 2, s, s);
+  }
+}
+
+/** Draws every entity at lerp(previous, current, alpha); dispatch by kind, no draw() in sim/. */
+export function drawEntities(ctx, world, alpha, time) {
+  for (const e of world) {
+    if (!e.alive && e.kind !== "explosion") continue;
+    const x = lerpWrapped(e.prevPos.x, e.pos.x, alpha, world.width);
+    const y = lerpWrapped(e.prevPos.y, e.pos.y, alpha, world.height);
+    const angle = lerpAngle(e.prevAngle, e.angle, alpha);
+    switch (e.kind) {
+      case "ship":
+        drawShipEntity(ctx, e, x, y, angle, world, time);
+        break;
+      case "bullet":
+        drawBullet(ctx, e, x, y, angle, world);
+        break;
+      case "asteroid":
+        drawAsteroid(ctx, e, x, y, angle, world);
+        break;
+      case "pickup":
+        drawPickup(ctx, e, x, y, angle, world, time);
+        break;
+      case "explosion":
+        drawExplosion(ctx, e, world);
+        break;
     }
   }
 }
 
-/** HUD in CSS pixels (the caller has reset the arena transform). */
+function panel(ctx, x, y, lines, colors = []) {
+  ctx.font = `13px ${FONT}`;
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  const w = 16 + Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const h = 12 + lines.length * 18;
+  ctx.fillStyle = "rgba(5, 7, 13, 0.72)";
+  ctx.fillRect(x, y, w, h);
+  lines.forEach((l, i) => {
+    ctx.fillStyle = colors[i] ?? "#cfe0ff";
+    ctx.fillText(l, x + 8, y + 7 + i * 18);
+  });
+  return { w, h };
+}
+
+/** Loop statistics, top-left, in CSS pixels (the caller has reset the arena transform). */
 export function drawHud(ctx, stats, extra = []) {
   const lines = [
     `steps/s   ${stats.stepsPerSecond.toFixed(1)}`,
@@ -120,23 +267,48 @@ export function drawHud(ctx, stats, extra = []) {
     `loop      ${stats.scheduler === "raf" ? "rAF" : "setInterval"} · ${stats.timestep} step`,
     ...extra,
   ];
-  ctx.font = "13px ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
-  ctx.textBaseline = "top";
+  panel(ctx, 10, 10, lines);
+}
+
+/** Scores, hit points and active effects for every player, top centre. */
+export function drawScoreboard(ctx, view, world) {
+  const lines = [];
+  const colors = [];
+  for (const p of world.players.values()) {
+    const ship = world.get(p.shipId);
+    let status = "respawning…";
+    if (ship?.alive) {
+      const fx = [...ship.effects].map(([name, left]) => `${name} ${left.toFixed(1)}s`).join(" ");
+      status = `hp ${String(ship.hp).padStart(3)}${fx ? `  ${fx}` : ""}`;
+    }
+    lines.push(
+      `${p.name.padEnd(4)} ${String(p.score).padStart(5)}  K${p.kills} D${p.deaths}  ${status}`,
+    );
+    colors.push(PLAYER_COLORS[p.id]?.stroke ?? "#cfe0ff");
+  }
+  ctx.font = `13px ${FONT}`;
   const w = 16 + Math.max(...lines.map((l) => ctx.measureText(l).width));
-  const h = 12 + lines.length * 18;
-  ctx.fillStyle = "rgba(5, 7, 13, 0.72)";
-  ctx.fillRect(10, 10, w, h);
-  ctx.fillStyle = "#cfe0ff";
-  lines.forEach((l, i) => {
-    ctx.fillText(l, 18, 17 + i * 18);
+  panel(ctx, (view.width - w) / 2, 10, lines, colors);
+}
+
+/** Last few events ("You destroyed Bot +200"), bottom-left. */
+export function drawFeed(ctx, view, feed) {
+  if (!feed.length) return;
+  ctx.font = `13px ${FONT}`;
+  ctx.textBaseline = "bottom";
+  ctx.textAlign = "left";
+  feed.forEach((item, i) => {
+    ctx.fillStyle = `rgba(207, 224, 255, ${Math.max(0.25, 1 - item.age / 4)})`;
+    ctx.fillText(item.text, 14, view.height - 40 - (feed.length - 1 - i) * 18);
   });
 }
 
 /** Controls hint at the bottom centre. */
 export function drawHelp(ctx, view) {
-  const text = "← → turn   ↑ thrust   ↓ brake   P pause   H hide HUD";
-  ctx.font = "13px ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
+  const text = "← → turn   ↑ thrust   ↓ brake   Space fire   P pause   H hide HUD";
+  ctx.font = `13px ${FONT}`;
   ctx.textBaseline = "bottom";
+  ctx.textAlign = "left";
   ctx.fillStyle = "rgba(207, 224, 255, 0.55)";
   const w = ctx.measureText(text).width;
   ctx.fillText(text, (view.width - w) / 2, view.height - 12);
@@ -168,8 +340,9 @@ export function drawFrameGraph(ctx, view, samples, head, { width = 240, height =
   ctx.moveTo(x0, budgetY);
   ctx.lineTo(x0 + width, budgetY);
   ctx.stroke();
-  ctx.font = "11px ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
+  ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "#cfe0ff";
   ctx.textBaseline = "top";
+  ctx.textAlign = "left";
   ctx.fillText(`frame time, last ${n} (0–${maxMs} ms)`, x0 + 4, y0 + height + 3);
 }
