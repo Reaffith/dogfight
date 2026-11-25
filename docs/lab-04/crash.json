@@ -1,0 +1,119 @@
+{
+ "node": "v22.23.5",
+ "results": [
+  {
+   "name": "A: no error listener + unmasked frame",
+   "serverCrashed": true,
+   "exitCode": 1,
+   "attacker": 1002,
+   "bystanderServedBefore": true,
+   "bystanderServedAfter": false,
+   "bystanderClose": 1006,
+   "stdout": [
+    "{\"t\":\"2026-11-25T23:02:13.661Z\",\"msg\":\"listening\",\"port\":42659,\"fixed\":false}"
+   ],
+   "stderr": [
+    "node:events:497",
+    "      throw er; // Unhandled 'error' event",
+    "      ^",
+    "",
+    "RangeError: Invalid WebSocket frame: MASK must be set",
+    "    at Receiver.getInfo (node_modules/ws/lib/receiver.js:351:28)",
+    "    at Receiver.startLoop (node_modules/ws/lib/receiver.js:178:16)",
+    "    at Receiver._write (node_modules/ws/lib/receiver.js:117:10)",
+    "    at writeOrBuffer (node:internal/streams/writable:572:12)",
+    "    at _write (node:internal/streams/writable:501:10)",
+    "    at Writable.write (node:internal/streams/writable:510:10)",
+    "    at Socket.socketOnData (node_modules/ws/lib/websocket.js:1438:35)",
+    "    at Socket.emit (node:events:519:28)",
+    "    at addChunk (node:internal/streams/readable:561:12)"
+   ]
+  },
+  {
+   "name": "B: async handler without try/catch + GET /boom",
+   "serverCrashed": true,
+   "exitCode": 1,
+   "attacker": "connection reset",
+   "bystanderServedBefore": true,
+   "bystanderServedAfter": false,
+   "bystanderClose": 1006,
+   "stdout": [
+    "{\"t\":\"2026-11-25T23:02:13.954Z\",\"msg\":\"listening\",\"port\":45495,\"fixed\":false}"
+   ],
+   "stderr": [
+    "node:internal/fs/promises:639",
+    "  return new FileHandle(await PromisePrototypeThen(",
+    "                        ^",
+    "",
+    "Error: ENOENT: no such file or directory, open '/no/such/replay.ndjson'",
+    "    at async open (node:internal/fs/promises:639:25)",
+    "    at async readFile (node:internal/fs/promises:1252:14)",
+    "    at async Server.<anonymous> (server/tools/crash-server.js:20:18) {",
+    "  errno: -2,",
+    "  code: 'ENOENT',",
+    "  syscall: 'open',",
+    "  path: '/no/such/replay.ndjson'",
+    "}",
+    ""
+   ]
+  },
+  {
+   "name": "C1: fixed + unmasked frame",
+   "serverCrashed": false,
+   "exitCode": null,
+   "attacker": 1002,
+   "bystanderServedBefore": true,
+   "bystanderServedAfter": true,
+   "bystanderClose": "still open",
+   "stdout": [
+    "{\"t\":\"2026-11-25T23:02:14.272Z\",\"msg\":\"listening\",\"port\":35213,\"fixed\":true}",
+    "{\"t\":\"2026-11-25T23:02:14.281Z\",\"msg\":\"socket error\",\"err\":\"Invalid WebSocket frame: MASK must be set\",\"code\":\"WS_ERR_EXPECTED_MASK\"}",
+    "{\"t\":\"2026-11-25T23:02:14.283Z\",\"msg\":\"socket closed\",\"code\":1006}"
+   ],
+   "stderr": [
+    ""
+   ]
+  },
+  {
+   "name": "C2: fixed + GET /boom",
+   "serverCrashed": false,
+   "exitCode": null,
+   "attacker": 500,
+   "bystanderServedBefore": true,
+   "bystanderServedAfter": true,
+   "bystanderClose": "still open",
+   "stdout": [
+    "{\"t\":\"2026-11-25T23:02:14.871Z\",\"msg\":\"listening\",\"port\":33199,\"fixed\":true}",
+    "{\"t\":\"2026-11-25T23:02:14.879Z\",\"msg\":\"request failed\",\"err\":\"ENOENT\"}"
+   ],
+   "stderr": [
+    ""
+   ]
+  },
+  {
+   "name": "D: the game server + unmasked frame",
+   "serverCrashed": false,
+   "exitCode": null,
+   "attacker": 1002,
+   "bystanderServedBefore": true,
+   "bystanderServedAfter": true,
+   "bystanderClose": "still open",
+   "stdout": [
+    "{\"t\":\"2026-11-25T23:02:15.476Z\",\"level\":\"info\",\"msg\":\"listening\",\"url\":\"http://localhost:36161\",\"static\":\"client/dist\",\"logs\":\"server/logs/\"}",
+    "{\"t\":\"2026-11-25T23:02:15.481Z\",\"level\":\"info\",\"msg\":\"socket open\",\"id\":\"deb40100\",\"ip\":\"127.0.0.1\"}",
+    "{\"t\":\"2026-11-25T23:02:15.483Z\",\"level\":\"info\",\"msg\":\"match log opened\",\"file\":\"server/logs/classic-1-1-2026-11-25T23-02-15-482Z.ndjson\"}",
+    "{\"t\":\"2026-11-25T23:02:15.487Z\",\"level\":\"info\",\"msg\":\"socket open\",\"id\":\"03a07847\",\"ip\":\"127.0.0.1\"}",
+    "{\"t\":\"2026-11-25T23:02:15.489Z\",\"level\":\"warn\",\"msg\":\"socket error\",\"id\":\"03a07847\",\"err\":{\"name\":\"RangeError\",\"message\":\"Invalid WebSocket frame: MASK must be set\"}}",
+    "{\"t\":\"2026-11-25T23:02:15.490Z\",\"level\":\"info\",\"msg\":\"socket closed\",\"id\":\"03a07847\",\"code\":1006,\"dropped\":0}",
+    "{\"t\":\"2026-11-25T23:02:15.992Z\",\"level\":\"info\",\"msg\":\"shutting down\",\"signal\":\"SIGTERM\"}",
+    "{\"t\":\"2026-11-25T23:02:15.993Z\",\"level\":\"info\",\"msg\":\"socket closed\",\"id\":\"deb40100\",\"code\":1001,\"dropped\":0}",
+    "{\"t\":\"2026-11-25T23:02:15.994Z\",\"level\":\"info\",\"msg\":\"match log closed\",\"file\":\"server/logs/classic-1-1-2026-11-25T23-02-15-482Z.ndjson\"}",
+    "{\"t\":\"2026-11-25T23:02:16.013Z\",\"level\":\"info\",\"msg\":\"server closed\"}",
+    "{\"t\":\"2026-11-25T23:02:16.013Z\",\"level\":\"info\",\"msg\":\"bye\"}"
+   ],
+   "stderr": [
+    ""
+   ]
+  }
+ ]
+}

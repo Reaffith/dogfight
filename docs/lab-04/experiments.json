@@ -1,0 +1,299 @@
+{
+ "node": "v22.23.5",
+ "ordering": {
+  "mainModule": {
+   "n p t i": 20
+  },
+  "insideIoCallback": {
+   "n p i t": 20
+  }
+ },
+ "emitterError": {
+  "noListener": {
+   "exitCode": 1,
+   "stdout": "",
+   "stderr": [
+    "server/[eval1]:1",
+    "import { EventEmitter } from \"node:events\"; new EventEmitter().emit(\"error\", new Error(\"boom\")); console.log(\"still alive\");",
+    "                                                                             ^",
+    "",
+    "Error: boom",
+    "    at server/[eval1]:1:78"
+   ]
+  },
+  "withListener": {
+   "exitCode": 0,
+   "stdout": [
+    "handled: boom",
+    "still alive"
+   ]
+  }
+ },
+ "backpressure": {
+  "pipeline": {
+   "respect": true,
+   "seconds": 3,
+   "writtenMB": 1.9,
+   "rssMB": [
+    [
+     0.3,
+     63
+    ],
+    [
+     0.5,
+     63
+    ],
+    [
+     0.8,
+     63
+    ],
+    [
+     1,
+     63
+    ],
+    [
+     1.3,
+     63
+    ],
+    [
+     1.5,
+     64
+    ],
+    [
+     1.8,
+     64
+    ],
+    [
+     2,
+     64
+    ],
+    [
+     2.3,
+     64
+    ],
+    [
+     2.5,
+     64
+    ],
+    [
+     2.8,
+     64
+    ]
+   ],
+   "bufferedAtEndMB": 0
+  },
+  "ignoringWrite": {
+   "respect": false,
+   "seconds": 1.17,
+   "writtenMB": 0.1,
+   "rssMB": [
+    [
+     0.02,
+     95
+    ],
+    [
+     0.05,
+     127
+    ],
+    [
+     0.07,
+     159
+    ],
+    [
+     0.1,
+     191
+    ],
+    [
+     0.13,
+     224
+    ],
+    [
+     0.16,
+     257
+    ],
+    [
+     0.2,
+     291
+    ],
+    [
+     0.23,
+     323
+    ],
+    [
+     0.27,
+     355
+    ],
+    [
+     0.3,
+     387
+    ],
+    [
+     0.33,
+     419
+    ],
+    [
+     0.36,
+     451
+    ],
+    [
+     0.38,
+     483
+    ],
+    [
+     0.4,
+     515
+    ],
+    [
+     0.43,
+     548
+    ],
+    [
+     0.45,
+     580
+    ],
+    [
+     0.48,
+     612
+    ],
+    [
+     0.49,
+     644
+    ],
+    [
+     0.51,
+     676
+    ],
+    [
+     0.53,
+     709
+    ],
+    [
+     0.55,
+     741
+    ],
+    [
+     0.58,
+     773
+    ],
+    [
+     0.6,
+     806
+    ],
+    [
+     0.62,
+     838
+    ],
+    [
+     0.64,
+     870
+    ],
+    [
+     0.66,
+     902
+    ],
+    [
+     0.68,
+     935
+    ],
+    [
+     0.7,
+     967
+    ],
+    [
+     0.72,
+     1000
+    ],
+    [
+     0.74,
+     1032
+    ],
+    [
+     0.76,
+     1064
+    ],
+    [
+     0.79,
+     1097
+    ],
+    [
+     0.81,
+     1129
+    ],
+    [
+     0.83,
+     1161
+    ],
+    [
+     0.84,
+     1193
+    ],
+    [
+     0.87,
+     1226
+    ],
+    [
+     0.9,
+     1258
+    ],
+    [
+     0.92,
+     1290
+    ],
+    [
+     0.95,
+     1322
+    ],
+    [
+     0.98,
+     1355
+    ],
+    [
+     1.01,
+     1387
+    ],
+    [
+     1.03,
+     1419
+    ],
+    [
+     1.06,
+     1451
+    ],
+    [
+     1.11,
+     1484
+    ],
+    [
+     1.14,
+     1516
+    ],
+    [
+     1.16,
+     1548
+    ]
+   ],
+   "bufferedAtEndMB": 1472
+  }
+ },
+ "buffers": {
+  "stringLength": 6,
+  "bufferLength": 12,
+  "utf8Bytes": [
+   "d0",
+   "bf",
+   "d1",
+   "80",
+   "d0",
+   "b8"
+  ],
+  "readUInt16BE": 65280,
+  "readUInt16LE": 255
+ },
+ "maxPayload": [
+  "server message 512 B",
+  "client echo 512 B",
+  "server socket error: RangeError WS_ERR_UNSUPPORTED_MESSAGE_LENGTH \"Max payload size exceeded\"",
+  "server close 1006",
+  "client close 1009 \"\""
+ ]
+}

@@ -2,9 +2,11 @@
 
 A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
-Theme: spaceships in a wrap-around arena. After Lab 3 the game loads its sprites and sounds behind a
-real progress bar, shows a lobby with rooms fetched over HTTP, and you fly against a bot among drifting
-asteroids: shooting with sound, collisions, explosions, respawn, score, pickups and homing missiles.
+Theme: spaceships in a wrap-around arena. After Lab 4 a Node server serves the game, the room API
+and a WebSocket: the lobby lists and creates real rooms, players in a room see each other and chat,
+every match is logged as NDJSON and can be streamed back. The match itself is still simulated in the
+browser against a bot (Lab 5 moves it to the server): sprites and sounds behind a real progress bar,
+shooting, collisions, explosions, respawn, score, pickups and homing missiles.
 
 ![The match: sprites from the sheets, the scoreboard with an active pickup, the loop stats](docs/lab-03/game.png)
 
@@ -12,8 +14,11 @@ asteroids: shooting with sound, collisions, explosions, respawn, score, pickups 
 
 ```bash
 nvm use            # Node 22 (see .nvmrc)
-npm install
-npm run dev        # http://localhost:5173
+npm install        # both workspaces (client/, server/)
+npm run dev        # Node server on :8080 (node --watch) + Vite on http://localhost:5173
+                   # (Vite proxies /api, /health and /ws to the server)
+
+npm run build && npm start   # production: http://localhost:8080, Node serves client/dist
 ```
 
 | Key       | Action                         |
@@ -26,52 +31,69 @@ npm run dev        # http://localhost:5173
 | M         | mute / unmute                  |
 | H         | hide / show the HUD            |
 | Esc       | cancel loading / back to lobby |
+| Enter     | chat (in a server room)        |
 
 Pickups: **S** shield (no damage for 6 s), **R** rapid fire (6 s), **H** homing bullets (8 s).
 Asteroids with a red outline hunt ships.
 
-| Script                              | What it does                                                   |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `npm run check`                     | Biome: lint + format check (`npm run format` fixes formatting) |
-| `npm test`                          | `node --test`: 74 tests, no browser needed                     |
-| `npm run build` / `npm run preview` | production build / serve it on :4173                           |
+| Script                        | What it does                                                    |
+| ----------------------------- | --------------------------------------------------------------- |
+| `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)  |
+| `npm test`                    | `node --test` in both workspaces: 79 client + 59 server tests   |
+| `npm run build` / `npm start` | build the client / start the server (serves the build on :8080) |
+| `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`      |
+
+The server is configured only through the environment (`server/.env.example` lists every variable with
+its default; `server/src/config.js` validates them all and refuses to start on a bad value):
+`PORT`, `HOST`, `LOG_DIR`, `STATIC_DIR`, `LOG_LEVEL`, `MAX_ROOMS`, `MAX_PLAYERS`, `MAX_PAYLOAD`,
+`MSG_RATE`, `MSG_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`, and two switches for
+demonstrations — `DEMO_ENDPOINTS=1` (`/api/slow`, replay modes without backpressure) and `DEV_FAULTS=1`
+(the Lab 3 `/__dev/` fault routes).
 
 URL flags: `?seed=N` (world seed), `?autostart` (skip the lobby), `?sandbox` (Lab 1: one ship, empty
 arena), `?thisbug` (Lab 2 demo), `?fault=404|spa|timeout|abort|badjson|flaky`, `?latency=MS`,
-`?sequential`, `?lobbyFault=slow|500` (Lab 3 failure gallery, dev/preview server only), `?jank=100`,
+`?sequential`, `?lobbyFault=slow|500` (Lab 3 failure gallery: dev/preview server, or the Node server
+with `DEV_FAULTS=1`), `?jank=100`,
 `?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments).
 
 ## Layout
 
 ```
-index.html               <canvas> + <script type="module" src="/src/main.js">
-src/
-  main.js                wires everything, starts the loop
-  loop.js                createLoop({ step, simulate, render }) — rAF + clamped accumulator
-  input.js               createInput(target) — closure over key state; readControls()
-  sim/                   the simulation: no DOM, no Math.random, no clock
-    vector.js            Vector2 — immutable, pure methods
-    entity.js            class Entity — #id from a private static counter, pos/vel/angle/radius/kind
-    ship.js              class Ship extends Entity — Lab 1 physics, #hp, fire()
-    bullet.js asteroid.js pickup.js explosion.js   the other kinds, each `extends Entity`, one level
-    world.js             class World — Map<id, Entity>, deferred spawn/despawn, *ofKind, step()
-    collision.js         circle–circle on the torus; naive O(n²) pass returning pairs (swappable)
-    rules.js             what a collision means: damage, bounce, split, pickup
-    homing.js            homing component + system (bullets and asteroids)
-    players.js           players, safe spawn spots, kills, respawn after 2 s
-    game.js bot.js       a match: you + bot + asteroids + director; the bot's controls
-    arena.js random.js controls.js
-  assets/                loader.js (fetchJson, loadImage/Audio/Json, withRetry, loadAll), assets.js
-  audio/sound.js         Web Audio: unlock on gesture, decoded buffers, listens to world events
-  ui/hud.js              kill feed and score pop-ups, built from world events
-  lobby/                 lobby.js (class Lobby extends EventTarget, no DOM), lobby-view.js (DOM only)
-  render/                canvas setup, interpolation, drawing by kind (sprites or vector fallback), screens
-  dev/                   URL flags, measurement probe, fault injection
-public/assets/           manifest.json, sprite sheets + atlases, sounds, arenas (made by tools/make_assets.py)
-server/                  /api/rooms and the /__dev/ fault routes (Vite middleware for now; Lab 4: Node)
-test/                    node:test suites
-tools/                   fake display, frame-rate table, world benchmark, browser measurements
-docs/                    measured results and screenshots per lab
+package.json               npm workspaces: client, server
+scripts/dev.js             npm run dev: server + Vite side by side, one Ctrl+C stops both
+client/                    the browser game (paths in the Lab 1–3 sections below are relative to client/)
+  index.html               <canvas> + lobby/chat overlays + <script type="module" src="/src/main.js">
+  vite.config.js           proxy /api, /health, /ws → :8080; Lab 3 fault routes in dev/preview
+  src/
+    main.js                wires everything, starts the loop
+    loop.js                createLoop({ step, simulate, render }) — rAF + clamped accumulator
+    input.js               createInput(target) — closure over key state; readControls()
+    sim/                   the simulation: no DOM, no Math.random, no clock (entities, world, rules, …)
+    assets/                loader.js (fetchOk, postJson, withRetry, loadAll), assets.js
+    audio/ ui/ render/     Web Audio, HUD + chat view, canvas drawing
+    lobby/                 lobby.js (class Lobby extends EventTarget: list, create, join), lobby-view.js
+    net/                   connection.js (reconnecting WebSocket with a send queue), protocol.js
+    dev/                   URL flags, measurement probe, fault injection
+  public/assets/           manifest, sprite sheets + atlases, sounds, arenas
+  test/ tools/             node:test suites; browser measurements, asset generator
+server/
+  .env.example             every setting with its default
+  src/
+    main.js                process entry: config, SIGINT/SIGTERM → graceful close, exit codes
+    index.js               startServer(): node:http + WebSocketServer on /ws; close()
+    config.js              environment → validated, frozen config
+    http.js                /health, /api/rooms, /api/replays, demo endpoints, then static files
+    static.js              client/dist: MIME types, cache headers, path-traversal guard
+    rooms.js               class Room extends EventEmitter; class RoomManager
+    protocol.js            protocol v0: schemas, validation, close codes
+    ws.js                  connection lifecycle: join timeout, validation, rate limit, heartbeat,
+                           roster/chat broadcast, slow-client policy
+    ratelimit.js logger.js dev-faults.js
+    log/matchlog.js        object-mode Transform → NDJSON, pipeline() to disk
+    log/replay.js          async generator over a match log; replay list
+  test/                    node:test: units, rooms + streams, HTTP, WebSocket, the real process
+  tools/                   big-log generator and the Lab 4 measurements
+docs/                      measured results and screenshots per lab
 ```
 
 ---
@@ -596,3 +618,257 @@ request finishes before the timeout fires — the fake request has to hold a tim
   wrapping, partial failure needs a decision per item, and fail-fast needs an explicit abort.
 - An event bus keeps the simulation pure: it announces what happened; sound and HUD decide what to do
   with it — and they can be detached in one call.
+
+---
+
+## Lab 4 — Node.js: EventEmitter, Streams, and the WebSocket Server
+
+### What I built
+
+**Workspaces.** The repo is now two npm workspaces: `client/` (the Vite app from Labs 1–3, moved with
+`git mv`) and `server/` (`"type": "module"`, one dependency: `ws`). Every built-in is imported with the
+`node:` prefix. `npm run dev` starts both; in production `npm start` serves the built client from Node.
+
+**M1 — HTTP without a framework** (`server/src/http.js`, `static.js`, `config.js`, `main.js`).
+
+| Route                  | What it does                                                                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`          | status, uptime, rooms, players, connections, dropped messages, rss/heap/external, event-loop delay p50/p99/max (`monitorEventLoopDelay`)                                                                  |
+| `GET /api/rooms`       | the room list (the lobby polls it)                                                                                                                                                                        |
+| `POST /api/rooms`      | create a room: JSON only (415), body capped at 1 KB (413, the read stops at the cap), validated (400), room limit (409), 201 + `Location`                                                                 |
+| `GET /api/replays`     | the match logs, newest first                                                                                                                                                                              |
+| `GET /api/replays/:id` | one log streamed as `application/x-ndjson` with `pipeline(createReadStream(file), res)`                                                                                                                   |
+| everything else        | `client/dist`: MIME table, `nosniff`, hashed `/assets/index-*.js` cached for a year, `index.html` never; a missing file with an extension is a real 404, an extensionless path falls back to `index.html` |
+
+The traversal guard decodes the path and checks the _resolved_ file is inside the root —
+`new URL()` already collapses `/../` and `%2e%2e`, but `..%2f` only becomes a separator after decoding.
+The tests send nine traversal variants with a raw `http.request` (fetch would normalise them) and check
+that `secret.txt` next to the root is never served. Configuration comes only from the environment,
+validated in one place: a bad value stops the process with exit code 2 and a list of every problem.
+`SIGINT`/`SIGTERM` → stop accepting, close idle HTTP connections, send `1001` to every WebSocket (2 s
+grace, then terminate), flush every open match log, exit 0; a second signal exits at once.
+
+**M2 — rooms and the WebSocket lifecycle** (`rooms.js`, `protocol.js`, `ws.js`).
+`class Room extends EventEmitter` holds a `Map` of players and emits `join`, `leave`, `chat`, `empty`
+and `event` (every change, for the match log); listeners run synchronously in registration order (a
+test proves it). `RoomManager` seeds four permanent rooms, creates rooms from the API (capped by
+`MAX_ROOMS`, players capped by `MAX_PLAYERS`) and deletes a created room on its `"empty"` event — or
+after 60 s if nobody ever joins it. Every room gets an `"error"` listener.
+
+Protocol v0 is JSON text frames with a version: `{ v: 0, type, ...fields }`.
+
+| Direction       | Messages                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| client → server | `join { room, name }` · `chat { text }` · `leave {}`                                      |
+| server → client | `welcome { id, room, players }` · `roster { players, change }` · `chat { from, text, t }` |
+
+`parseClientMessage` checks everything before the server touches a message: binary frames, JSON,
+object shape, version, known type (`Object.hasOwn`, so `"toString"` is not a type), no extra fields,
+string types, trimmed lengths (name 1–16, room 1–64, text 1–200), no control characters. Any violation
+closes the socket with a code and a reason:
+
+| Code | Meaning                                 | Code | Meaning                               |
+| ---- | --------------------------------------- | ---- | ------------------------------------- |
+| 1001 | server shutting down (reconnect later)  | 4003 | message before `join`                 |
+| 1009 | over `maxPayload` (ws closes it itself) | 4004 | no such room / room full              |
+| 4000 | not JSON                                | 4005 | wrong protocol version                |
+| 4001 | unknown type                            | 4008 | no `join` within 5 s                  |
+| 4002 | wrong shape, extra field, binary frame  | 4029 | rate limit · 4030 too slow to keep up |
+
+Per socket (`ws.js`): a 5 s join timer, an `"error"` listener, a token bucket, a missed-pong counter.
+The newcomer gets `welcome` (with the roster); everyone else in the room gets `roster` with the change.
+A ping goes out every 15 s; a socket that missed two pongs is terminated, so its player leaves the room.
+
+On the client, `net/connection.js` is `class Connection extends EventTarget`: messages are dispatched as
+events named after their type; `send()` while connecting queues (bounded, oldest dropped); `"open"`
+fires before the queue is flushed, so `join` always goes first; an unexpected close reconnects after
+`cap/2 + random·cap/2` with `cap = min(8 s, 0.5 s · 2^(n−1))` (equal jitter: never zero, never a
+thundering herd); the codes that mean "your message was rejected" do not reconnect. The lobby now lists
+**and creates** rooms through the real API; joining a room opens the socket and a chat panel (Enter to
+type). The match itself is still the local one against the bot — the server runs the game in Lab 5.
+
+![Lobby with a room created through POST /api/rooms](docs/lab-04/lobby.png)
+
+Two windows in one room (`node client/tools/two-windows.js` against `npm start`):
+
+| Window A (Taras)                      | Window B (Olena)                      |
+| ------------------------------------- | ------------------------------------- |
+| ![Window A](docs/lab-04/window-a.png) | ![Window B](docs/lab-04/window-b.png) |
+
+When B closes the tab, A sees "Olena left".
+
+**M3 — match logs as streams** (`log/matchlog.js`, `log/replay.js`). The first event in a room opens
+`LOG_DIR/<room>-<timestamp>.ndjson`: `PassThrough` (object mode) → `NdjsonEncoder` (a `Transform` with
+`writableObjectMode`: object in, one JSON line out) → `fs.createWriteStream`, joined by `pipeline()`.
+The log is closed when the last player leaves (the match is over) and on shutdown; `close()` ends the
+source and awaits the pipeline, so every event already written reaches the disk (a test writes 5,000
+and reads 5,000 back). I fed it from a `PassThrough` rather than `Readable.from(events.on(room,
+"event"))` because ending a `PassThrough` drains its queue, while aborting an `events.on` iterator
+drops whatever it had buffered. `readEvents(file)` is an async generator over `createReadStream` +
+`readline` that yields parsed events; replay ids are checked against a strict pattern so they cannot
+leave the log directory.
+
+**M4 — abuse limits.**
+
+| Limit                   | Where                                         | What happens                                                                                                                                                                             |
+| ----------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| message rate            | token bucket per socket: 10/s, burst 20       | close 4029                                                                                                                                                                               |
+| message size            | `new WebSocketServer({ maxPayload: 4096 })`   | ws closes with 1009 before the frame is buffered                                                                                                                                         |
+| HTTP body               | 1 KB, checked while reading                   | 413 + `connection: close`                                                                                                                                                                |
+| rooms / players         | `MAX_ROOMS=20`, `MAX_PLAYERS=8`, per-room max | 409 on create; close 4004 on join                                                                                                                                                        |
+| idle / dead connections | join timeout 5 s; ping 15 s, 2 missed pongs   | close 4008 / `terminate()`                                                                                                                                                               |
+| slow client             | `socket.bufferedAmount` > 64 KB               | non-critical messages (chat now, snapshots in Lab 5) are dropped and counted in `/health`; critical ones (`welcome`, `roster`) still go; beyond 8 × 64 KB the socket is closed with 4030 |
+
+### Backpressure: server memory while a 200 MB log downloads slowly
+
+`node server/tools/make-big-log.js 200 /tmp/biglogs` writes a synthetic 200 MB match log (through the
+same encoder and `pipeline`, peak rss 78 MB). `node server/tools/rss-download.js /tmp/biglogs 10` starts
+a fresh server for each run, downloads the log at 10 MB/s, and samples `rss` from `/health` every
+200 ms. The client is either `curl --limit-rate` or Chromium with DevTools network throttling
+(`Network.emulateNetworkConditions` over CDP — the same thing as the DevTools "Throttling" menu).
+`?mode=` exists only with `DEMO_ENDPOINTS=1`.
+
+![rss over time: pipeline stays flat at ~98 MB, readFile and ignoring write() jump by 200 MB](docs/lab-04/rss.png)
+
+| Endpoint code                           | Client   | Download | rss before → peak |  Growth | `external` peak |
+| --------------------------------------- | -------- | -------: | ----------------: | ------: | --------------: |
+| `pipeline(createReadStream(file), res)` | curl     |   19.3 s |        64 → 99 MB |  +35 MB |           33 MB |
+| `pipeline(createReadStream(file), res)` | DevTools |   23.7 s |        64 → 99 MB |  +34 MB |           35 MB |
+| `res.end(await readFile(file))`         | curl     |   19.1 s |       65 → 267 MB | +202 MB |          204 MB |
+| `stream.on("data", c => res.write(c))`  | curl     |   19.3 s |       65 → 262 MB | +198 MB |          198 MB |
+
+With `pipeline` the server reads the file only as fast as the client takes it: rss climbs by ~35 MB in
+the first seconds (64 KB chunks churned until the garbage collector settles into a steady state) and
+then stays flat while the other ~150 MB pass through. The two wrong versions hold the whole file in
+memory for the entire 19 s — `readFile` because it was asked to, the `"data"` loop because it reads at
+disk speed and pushes everything into the response's buffer, ignoring `res.write()`'s `false`. With 50
+such downloads at once that is 10 GB.
+
+### The event loop, and a handler that blocks for 300 ms
+
+Node runs JavaScript on one thread. libuv's loop goes round its phases — **timers** (`setTimeout`,
+`setInterval`) → pending callbacks → idle/prepare → **poll** (I/O: new connections, incoming data, file
+reads finishing; the loop waits here when there is nothing else to do) → **check** (`setImmediate`) →
+**close** callbacks — and after every single callback it drains `process.nextTick` callbacks and then
+promise reactions. Every WebSocket message, HTTP request and timer of every player is a callback in
+this loop, so while one callback runs, nothing else does.
+
+`node server/tools/blocking-demo.js`: Ann and Bo in one room, Ann sends a chat message every 25 ms for
+5 s and measures each round trip (send → her own copy of the broadcast). At 1.0, 2.5 and 4.0 s another
+client calls `GET /api/slow?ms=300`, a `while` loop on the server's thread.
+
+![Chat round trip: under 3 ms, then a 300 ms sawtooth at each /api/slow call](docs/lab-04/blocking.png)
+
+Outside the blocks: p50 0.6 ms, max 2.7 ms. During a block the message sent right after it started
+waited 304 ms, the next one 25 ms less, and so on — a sawtooth: the kernel accepted the bytes, but no
+JavaScript ran to read them until the loop got back to the poll phase. Then the queued messages were
+processed all at once and Bo received a burst of twelve. `/health` reported an event-loop delay max of
+302 ms. In a game that sends 30 snapshots a second this is nine lost frames for _every_ player in
+_every_ room, plus the heartbeat stalls. The rules that follow: no synchronous file or crypto calls in
+handlers, nothing O(n) on unbounded input, and CPU-heavy work goes to a worker thread or another process.
+
+### Backpressure — what it is and where it showed up
+
+A stream's `write()` returns `false` when its buffer is above `highWaterMark` (64 KB for files and
+sockets). That is the consumer saying "slow down"; the producer should stop and wait for `"drain"`.
+`pipeline()` (and `.pipe()`) do exactly that between every pair of streams, and also destroy every stage
+if one fails. In M3 it showed up three times: the 200 MB replay above (the network is the slow
+consumer); the match log, where the disk is the consumer (`make-big-log.js` pulls the generator only as
+fast as the file accepts, peak rss 78 MB for 200 MB written); and `bufferedAmount` on a WebSocket, which
+is the same buffer seen from `ws` — a client on a slow link makes it grow, and the slow-client policy
+is our answer when we cannot simply wait (the game cannot pause for one player).
+
+### Why one unhandled `"error"` takes the whole server down
+
+`EventEmitter.emit("error", err)` with no `"error"` listener **throws** `err`. Inside a socket callback
+nobody can catch it, so it becomes an uncaught exception and Node exits — with every room and every
+other player. Since Node 15 an unhandled promise rejection does the same. `node
+server/tools/crash-demo.js` shows both against a deliberately minimal server (`tools/crash-server.js`):
+Ann is connected and chatting, then one client sends an unmasked frame (RFC 6455 requires clients to
+mask), or someone requests `/boom`, whose async handler awaits a file that doesn't exist with no
+`try/catch`:
+
+```
+{"msg":"listening","port":42659,"fixed":false}
+node:events:497
+      throw er; // Unhandled 'error' event
+      ^
+
+RangeError: Invalid WebSocket frame: MASK must be set
+    at Receiver.getInfo (node_modules/ws/lib/receiver.js:351:28)
+    at Receiver.startLoop (node_modules/ws/lib/receiver.js:178:16)
+    …
+→ server exit code 1; Ann's connection: 1006 (abnormal closure)
+
+Error: ENOENT: no such file or directory, open '/no/such/replay.ndjson'
+    at async readFile (node:internal/fs/promises:1252:14)
+    at async Server.<anonymous> (server/tools/crash-server.js:20:18)
+→ server exit code 1; the requester: connection reset; Ann: 1006
+```
+
+The fix is an `"error"` listener on every socket (and on every room) and a `try/catch` around every
+async handler (`http.js` turns errors into JSON 4xx/500). The same unmasked frame against the game
+server:
+
+```
+{"level":"info","msg":"socket open","id":"03a07847","ip":"127.0.0.1"}
+{"level":"warn","msg":"socket error","id":"03a07847","err":{"name":"RangeError","message":"Invalid WebSocket frame: MASK must be set"}}
+{"level":"info","msg":"socket closed","id":"03a07847","code":1006,"dropped":0}
+```
+
+The attacker gets close code 1002 (protocol error), Ann's next chat message still comes back, the
+server keeps running. `main.js` also has `uncaughtException`/`unhandledRejection` handlers, but only as
+a last line of defence: they log, close what can be closed and exit 1 so that a supervisor (Docker in
+Lab 8) restarts the process — after an unknown error the process state can't be trusted.
+
+### Console experiments ("prove it to yourself")
+
+`node server/tools/node-experiments.js` (Node 22, results in `docs/lab-04/experiments.json`):
+
+- `setTimeout(0)` / `setImmediate` / `nextTick` / promise from the main module: `n p t i` in 20 of 20
+  runs here. `nextTick` before promises before the loop is guaranteed; timeout-before-immediate is not —
+  a 0 ms timeout is 1 ms, and whether 1 ms has passed when the loop first reaches the timers phase
+  depends on how fast the process started. Inside an I/O callback it is always `n p i t`: after poll
+  comes check, then the next iteration's timers.
+- `new EventEmitter().emit("error", new Error("boom"))`: the error is thrown, `"still alive"` is never
+  printed, exit code 1. With a listener: `handled: boom`, `still alive`, exit code 0.
+- An endless `Readable` of 64 KB buffers into a `Writable` that takes 100 ms per chunk: with `pipeline`,
+  3 s → 1.9 MB written, rss flat at 63–64 MB. With a loop that ignores `write()`'s return value, rss
+  reached 1.5 GB in 1.2 s (1,472 MB queued in the writable) — and the 100 ms timers never fired, because
+  `for await` over a synchronous generator only ever waits on microtasks: the loop starved the event
+  loop as well as the memory.
+- `"привіт".length` is 6 (UTF-16 code units), `Buffer.from("привіт").length` is 12 (UTF-8: two bytes per
+  Cyrillic letter, `d0 bf d1 80 d0 b8` for "при"). `Buffer.from([0xff, 0x00]).readUInt16BE(0)` is
+  65280 (`0xff00`); little-endian it would be 255.
+- `maxPayload: 1024` and a 2 KB message: the server socket emits `"error"` (`RangeError`,
+  `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`, "Max payload size exceeded") and closes; the client gets
+  `"close"` with 1009. The message handler never runs. Without the server's `"error"` listener this
+  would be the crash above.
+
+### Tests
+
+`npm test` runs 138 tests in both workspaces. New on the server (59): config defaults/overrides/every
+error at once; 14 protocol rejections with their codes; the token bucket on a fake clock; `safeJoin`;
+`Room` event order; `RoomManager` slugs, limits, deletion on `"empty"`, one log per match; the encoder,
+a circular object failing the pipeline, `close()` flushing 5,000 events, `readEvents` with CRLF and
+abort; static files (MIME, cache headers, 404 vs SPA fallback, nine traversal attempts, HEAD, 405); the
+API (415, 400 ×5, 413, 201, 409, 405, 404); `/health`; replays; two WebSocket clients joining and
+chatting; every close code from the table; `maxPayload`; the rate limit; heartbeat termination of a
+client created with `autoPong: false`; the slow-client policy on a fake socket; `close()` sending 1001;
+and three tests of the real process: `SIGTERM` → 1001 to both clients, the match log complete, exit 0;
+a bad config → exit 2; a 300 ms busy handler delaying a chat round trip by more than 200 ms. On the
+client: `Connection` against a fake WebSocket — queue order, queue bound, dispatch, the backoff
+sequence 15/30/60/60 ms with jitter pinned, reset after a successful open, no reconnect on fatal codes
+or after `close()`.
+
+### What I learned
+
+- Node is single-threaded for JavaScript, not for I/O: files, DNS and some crypto go to libuv's thread
+  pool, sockets to the OS. The one thread is the shared resource; a handler that holds it for 300 ms
+  makes every player wait 300 ms.
+- Streams are the answer to "what if the other side is slower than me": `pipeline()` passes that
+  information backwards, buffering by hand throws it away. The proof is a flat line on a graph.
+- Events are cheap to emit and expensive to forget: an `"error"` without a listener is a `throw`, and
+  in a server a `throw` in a callback is the end of the process.
+- The server can't trust the client, even our own: a version number, a schema, a size cap, a rate and
+  a close code for each violation make it obvious what went wrong on which side.
