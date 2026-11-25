@@ -1,4 +1,4 @@
-import { fetchJson } from "../assets/loader.js";
+import { fetchJson, postJson } from "../assets/loader.js";
 
 /**
  * The lobby's data layer: room list over HTTP, no DOM. Rendering is lobby-view.js, which only
@@ -7,6 +7,7 @@ import { fetchJson } from "../assets/loader.js";
  *   "rooms"   detail: rooms[]           a refresh succeeded
  *   "error"   detail: Error             a refresh failed (timeout, HTTP error, bad JSON)
  *   "join"    detail: { room, name }    the player joined a room (the lobby has stopped itself)
+ *   "created" detail: room              a room was created via POST /api/rooms
  *
  * Every request has its own timeout (AbortSignal.timeout) and is cancelled the moment the player
  * leaves (stop()) or a newer refresh supersedes it — no orphaned requests, no late answers written
@@ -19,14 +20,17 @@ export class Lobby extends EventTarget {
   #timeoutMs;
   #timer = null;
   #inflight = null;
+  #post;
 
   constructor({
     url = "/api/rooms",
     fetchJson: fetchImpl = fetchJson,
+    postJson: postImpl = postJson,
     intervalMs = 3000,
     timeoutMs = 2500,
   } = {}) {
     super();
+    this.#post = postImpl;
     this.#url = url;
     this.#fetchJson = fetchImpl;
     this.#intervalMs = intervalMs;
@@ -74,6 +78,24 @@ export class Lobby extends EventTarget {
       this.dispatchEvent(new CustomEvent("error", { detail: this.error }));
     } finally {
       if (this.#inflight === controller) this.#inflight = null;
+    }
+  }
+
+  /** POST /api/rooms; the server validates and may refuse (400, 409 room limit). */
+  async createRoom({ name, arena }) {
+    try {
+      const { room } = await this.#post(
+        this.#url.split("?")[0],
+        { name, arena },
+        { signal: AbortSignal.timeout(this.#timeoutMs) },
+      );
+      this.dispatchEvent(new CustomEvent("created", { detail: room }));
+      await this.refresh();
+      return room;
+    } catch (err) {
+      const message = err.detail ? `create room: ${err.detail}` : `create room: ${err.message}`;
+      this.dispatchEvent(new CustomEvent("error", { detail: new Error(message) }));
+      return null;
     }
   }
 

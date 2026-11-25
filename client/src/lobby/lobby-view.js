@@ -20,6 +20,11 @@ export function mountLobbyView(root, lobby, { arenas, defaultName = "Pilot" } = 
       <label class="name">Pilot name <input maxlength="16" autocomplete="nickname"></label>
       <h2>Rooms</h2>
       <ul class="rooms" role="listbox" aria-label="Rooms"></ul>
+      <form class="create">
+        <input name="room" maxlength="32" placeholder="New room name" aria-label="New room name">
+        <select name="arena" aria-label="Arena"></select>
+        <button type="submit" class="secondary">Create</button>
+      </form>
       <p class="status" role="status"></p>
       <div class="actions">
         <button class="refresh" type="button">Refresh</button>
@@ -33,6 +38,9 @@ export function mountLobbyView(root, lobby, { arenas, defaultName = "Pilot" } = 
   const status = root.querySelector(".status");
   const joinButton = root.querySelector(".join");
   input.value = savedName;
+  const form = root.querySelector(".create");
+  const arenaSelect = form.querySelector("select");
+  for (const [id, arena] of arenas ?? []) arenaSelect.append(new Option(arena.name, id));
 
   function render(rooms) {
     list.replaceChildren(
@@ -104,6 +112,21 @@ export function mountLobbyView(root, lobby, { arenas, defaultName = "Pilot" } = 
     { signal },
   );
   root.querySelector(".refresh").addEventListener("click", () => lobby.refresh(), { signal });
+  form.addEventListener(
+    "submit",
+    async (e) => {
+      e.preventDefault();
+      const name = form.elements.room.value.trim();
+      if (!name) return;
+      const room = await lobby.createRoom({ name, arena: arenaSelect.value });
+      if (room) {
+        form.elements.room.value = "";
+        select(room.id);
+      }
+    },
+    { signal },
+  );
+  form.addEventListener("keydown", (e) => e.stopPropagation(), { signal });
   joinButton.addEventListener(
     "click",
     () => {

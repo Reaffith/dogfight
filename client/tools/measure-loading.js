@@ -2,7 +2,8 @@
  * Lab 3 measurements: concurrent vs sequential asset loading, and the failure gallery.
  * Writes docs/lab-03/loading.json and docs/lab-03/fault-*.png.
  *
- *   npm run build && npx vite preview --port 4173 --strictPort   (in another terminal)
+ *   npm run build && npx vite preview --port 4173 --strictPort   (in another terminal; since Lab 4
+ *   the Node server works too: DEV_FAULTS=1 npm start → node tools/measure-loading.js http://localhost:8080)
  *   npm i --no-save playwright && npx playwright install chromium
  *   node tools/measure-loading.js [http://localhost:4173]
  */

@@ -35,9 +35,19 @@ export class ContentTypeError extends Error {
  * fetch + the `ok` check every caller needs. Rejects on network errors, aborts and non-2xx, and —
  * when `expect` is given — on a response whose content-type doesn't start with it.
  */
-export async function fetchOk(url, { signal, fetchImpl = globalThis.fetch, expect } = {}) {
-  const res = await fetchImpl(url, { signal });
-  if (!res.ok) throw new HttpError(url, res.status, res.statusText);
+export async function fetchOk(url, { signal, fetchImpl = globalThis.fetch, expect, init } = {}) {
+  const res = await fetchImpl(url, { ...init, signal });
+  if (!res.ok) {
+    const error = new HttpError(url, res.status, res.statusText);
+    // our API answers errors as { error: "..." }: keep the reason for the UI
+    const body = await res.text().catch(() => "");
+    try {
+      error.detail = JSON.parse(body).error;
+    } catch {
+      error.detail = body.slice(0, 200);
+    }
+    throw error;
+  }
   const type = res.headers?.get?.("content-type") ?? "";
   if (expect && type && !type.startsWith(expect)) throw new ContentTypeError(url, expect, type);
   return res;
@@ -71,6 +81,18 @@ export async function loadAudio(ctx, url, { signal, fetchImpl } = {}) {
 }
 
 export const loadJson = (url, options) => fetchJson(url, options);
+
+/** POST a JSON body, get JSON back (the lobby's "create room"). */
+export function postJson(url, body, options = {}) {
+  return fetchJson(url, {
+    ...options,
+    init: {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  });
+}
 
 /**
  * Worth trying again? Network failures (fetch rejects with TypeError), a per-attempt timeout, 5xx,

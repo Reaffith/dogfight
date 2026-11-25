@@ -7,6 +7,7 @@ import { createInput, readControls } from "./input.js";
 import { Lobby } from "./lobby/lobby.js";
 import { mountLobbyView } from "./lobby/lobby-view.js";
 import { createLoop } from "./loop.js";
+import { Connection } from "./net/connection.js";
 import { fitArena, setupCanvas } from "./render/canvas.js";
 import {
   drawArena,
@@ -21,6 +22,7 @@ import {
 import { drawLoading } from "./render/screens.js";
 import { botControls } from "./sim/bot.js";
 import { createGame, DEFAULT_ARENA } from "./sim/game.js";
+import { mountChatView } from "./ui/chat-view.js";
 import { attachHud, recent } from "./ui/hud.js";
 
 const STEP = 1 / 60;
@@ -30,6 +32,7 @@ const transformUrl = makeUrlTransform(flags);
 
 const canvas = document.getElementById("game");
 const overlay = document.getElementById("overlay");
+const chatRoot = document.getElementById("chat");
 const { ctx, view } = setupCanvas(canvas);
 const input = createInput(window);
 const sound = createSoundSystem();
@@ -159,11 +162,47 @@ function showLobby() {
   if (probe) probe.lobby = lobby;
 }
 
+/** ws:// or wss:// on the same host the page came from (Vite proxies /ws to the Node server in dev). */
+function socketUrl() {
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+}
+
+/**
+ * Lab 4: joining a room opens a WebSocket to the server — roster and chat. The match itself is
+ * still simulated locally (the server learns about ships in Lab 5). The connection reconnects on
+ * its own and re-sends `join` every time it opens.
+ */
+function connectToRoom(room, name, signal) {
+  const connection = new Connection(socketUrl());
+  connection.addEventListener(
+    "open",
+    () => connection.send({ type: "join", room: room.id, name }),
+    { signal },
+  );
+  connection.addEventListener(
+    "fatal",
+    (e) => leaveMatch(`Server refused: ${e.detail.reason || e.detail.code}`),
+    {
+      signal,
+    },
+  );
+  signal.addEventListener("abort", () => {
+    connection.send({ type: "leave" });
+    connection.close();
+  });
+  app.chat = mountChatView(chatRoot, connection, { room, me: name });
+  signal.addEventListener("abort", () => app.chat.destroy());
+  connection.connect();
+  app.connection = connection;
+  if (probe) probe.connection = connection;
+}
+
 function startMatch({ room, name }) {
   const arena = app.assets?.arenas.get(room.arena) ?? DEFAULT_ARENA;
   app.match?.abort();
   app.match = new AbortController();
   const { signal } = app.match;
+  if (room.id !== "local") connectToRoom(room, name, signal);
   const world = createGame({ seed: flags.seed, sandbox: flags.sandbox, arena });
   world.players.get("p1").name = name;
   attachSound(world, sound, { signal });
@@ -189,11 +228,14 @@ function startMatch({ room, name }) {
   }
 }
 
-function leaveMatch() {
-  app.match?.abort(); // sound and HUD listeners go away with it
+function leaveMatch(reason = null) {
+  app.match?.abort(); // sound, HUD, chat and the connection go away with it
   app.world = null;
   app.hud = null;
+  app.chat = null;
+  app.connection = null;
   showLobby();
+  if (reason) app.lobby.dispatchEvent(new CustomEvent("error", { detail: new Error(reason) }));
 }
 
 // UI keys (not game controls): Esc cancels loading / leaves the match, M mutes. Any key or click
@@ -206,6 +248,10 @@ window.addEventListener("keydown", (e) => {
     } else if (app.screen === "playing" && !flags.autostart) leaveMatch();
   }
   if (e.code === "KeyM" && app.screen === "playing") sound.toggleMute();
+  if (e.code === "Enter" && app.screen === "playing" && app.chat) {
+    e.preventDefault();
+    app.chat.focus();
+  }
 });
 window.addEventListener("pointerdown", () => sound.unlock());
 // Polling an invisible lobby is wasted requests: pause it while the tab is hidden.

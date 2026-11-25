@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { listRooms } from "../server/rooms.js";
 import { Lobby } from "../src/lobby/lobby.js";
 import { Asteroid } from "../src/sim/asteroid.js";
 import { IDLE } from "../src/sim/controls.js";
@@ -107,16 +106,6 @@ test("Lobby: join validates, then stops polling and announces the room", async (
     ["Full is full", "enter a name", "a"],
   );
   assert.equal(lobby.active, false);
-});
-
-test("rooms API: player counts stay within limits and change over time", () => {
-  const a = listRooms(0);
-  const b = listRooms(5000 * 7);
-  assert.ok(a.every((r) => r.players >= 0 && r.players <= r.maxPlayers));
-  assert.notDeepEqual(
-    a.map((r) => r.players),
-    b.map((r) => r.players),
-  );
 });
 
 // ---------------------------------------------------------------- event bus

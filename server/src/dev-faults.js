@@ -10,7 +10,7 @@ import { join, normalize } from "node:path";
  *   /__dev/flaky/<n>/<path>     503 for the first <n> requests of this exact URL, then the file
  *   /__dev/corrupt/<path>       the first half of the file only (broken JSON)
  *
- * Only the dev and preview servers have these routes; a static deployment never does.
+ * Mounted by the Vite dev server and by the Node server when DEV_FAULTS=1; never in production.
  */
 const flakyCounters = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -134,6 +134,87 @@
         opacity: 0.4;
         cursor: default;
       }
+      #chat[hidden] {
+        display: none;
+      }
+      .chat {
+        position: fixed;
+        right: 12px;
+        bottom: 34px;
+        width: min(320px, 40vw);
+        background: rgba(5, 7, 13, 0.78);
+        border: 1px solid rgba(127, 179, 255, 0.3);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .chat header {
+        display: flex;
+        justify-content: space-between;
+        color: #8ea2c8;
+        margin-bottom: 4px;
+      }
+      .chat .net[data-status="open"] {
+        color: #59d98e;
+      }
+      .chat .net[data-status="reconnecting"],
+      .chat .net[data-status="connecting"] {
+        color: #ffd166;
+      }
+      .chat .net[data-status="closed"] {
+        color: #ff6b6b;
+      }
+      .chat .roster {
+        list-style: none;
+        margin: 0 0 6px;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        color: #cfe0ff;
+      }
+      .chat .roster li::before {
+        content: "● ";
+        color: #59d98e;
+      }
+      .chat .messages {
+        list-style: none;
+        margin: 0 0 6px;
+        padding: 0;
+        max-height: 9.5em;
+        overflow: hidden;
+      }
+      .chat .messages .system {
+        color: #8ea2c8;
+        font-style: italic;
+      }
+      .chat .messages .mine {
+        color: #fff1b8;
+      }
+      .chat .messages .error {
+        color: #ff6b6b;
+      }
+      .chat input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .lobby .create {
+        display: flex;
+        gap: 8px;
+        margin: 10px 0 0;
+      }
+      select {
+        font: inherit;
+        color: inherit;
+        background: #0b1020;
+        border: 1px solid rgba(127, 179, 255, 0.4);
+        border-radius: 6px;
+      }
+      button.secondary {
+        background: transparent;
+        color: #7fb3ff;
+        border: 1px solid #7fb3ff;
+      }
       .hint {
         margin: 14px 0 0;
         font-size: 12px;
@@ -144,6 +225,7 @@
   <body>
     <canvas id="game" tabindex="0" aria-label="dogfight arena"></canvas>
     <div id="overlay" hidden></div>
+    <div id="chat" hidden></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
