@@ -1,0 +1,455 @@
+{
+  "label": "worker-off-2",
+  "scenario": "room",
+  "mode": "profile",
+  "seconds": 30,
+  "date": "2026-11-27T21:25:45.433Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
+  "frames": {
+    "interval": {
+      "n": 2135,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.6
+    },
+    "work": {
+      "n": 2135,
+      "p50": 0.7,
+      "p95": 2.2,
+      "p99": 4.2,
+      "max": 23.1
+    },
+    "over25ms": 13,
+    "over16_7msWork": 2
+  },
+  "gc": {
+    "minor": {
+      "count": 12,
+      "totalMs": 18.6,
+      "maxMs": 2.23,
+      "types": {
+        "allocation failure": 12
+      },
+      "heapAfterKB": [
+        5375,
+        5512,
+        5746,
+        5969,
+        6246,
+        6498,
+        5085,
+        5055,
+        5078,
+        5155,
+        5076,
+        5236
+      ]
+    },
+    "major": {
+      "count": 12,
+      "totalMs": 63.5,
+      "maxMs": 11.95,
+      "types": {
+        "finalize incremental marking via task": 11,
+        "sampling profiler": 1
+      },
+      "heapAfterKB": [
+        4620,
+        4612,
+        4620,
+        4671,
+        4691,
+        4672,
+        4693,
+        4713,
+        4731,
+        4823,
+        4846,
+        4796
+      ]
+    }
+  },
+  "longFrames": {
+    "count": 9,
+    "withMajorGC": 2,
+    "withMinorGC": 0,
+    "busiestEvents": [
+      [
+        "FireAnimationFrame",
+        3
+      ],
+      [
+        "v8.callFunction",
+        3
+      ],
+      [
+        "FunctionCall",
+        3
+      ],
+      [
+        "MajorGC",
+        2
+      ],
+      [
+        "V8.GC_MARK_COMPACTOR",
+        2
+      ],
+      [
+        "V8.GCIncrementalMarking",
+        1
+      ],
+      [
+        "V8.GC_MC_INCREMENTAL",
+        1
+      ],
+      [
+        "V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING",
+        1
+      ]
+    ]
+  },
+  "messages": {
+    "n": 0,
+    "p50": 0,
+    "p95": 0,
+    "p99": 0,
+    "max": 0,
+    "totalMs": 0
+  },
+  "heapKB": {
+    "min": 4686,
+    "max": 9151,
+    "series": [
+      6718,
+      5673,
+      6221,
+      6869,
+      6072,
+      6658,
+      7246,
+      7844,
+      8258,
+      5790,
+      6289,
+      6992,
+      7604,
+      8134,
+      8669,
+      6082,
+      6485,
+      6930,
+      7351,
+      7743,
+      8150,
+      8637,
+      9151,
+      6709,
+      7238,
+      7749,
+      8239,
+      8696,
+      9104,
+      6650,
+      7073,
+      7505,
+      7966,
+      8438,
+      4686,
+      5167,
+      5628,
+      6078,
+      6506,
+      6921,
+      7384,
+      7910,
+      4787,
+      5242,
+      5656,
+      6055,
+      6492,
+      6930,
+      7454,
+      7862,
+      4807,
+      5225,
+      5629,
+      6018,
+      6409,
+      6854,
+      7310,
+      7724,
+      5133,
+      4728,
+      5161,
+      5595,
+      6057,
+      6492,
+      6936,
+      7393,
+      7855,
+      4910,
+      5365,
+      5823,
+      6260,
+      6684,
+      7135,
+      7571,
+      4857,
+      5277,
+      5659,
+      6018,
+      6364,
+      6722,
+      7125,
+      7538,
+      7950,
+      5364,
+      5097,
+      5511,
+      5917,
+      6318,
+      6724,
+      7129,
+      7568,
+      8024,
+      5106,
+      5492,
+      5857,
+      6207,
+      6576,
+      6989,
+      4760,
+      5174,
+      5610,
+      5996,
+      6385,
+      6786,
+      7198,
+      7609,
+      7998,
+      5455,
+      5150,
+      5547,
+      5927,
+      6304,
+      6675,
+      7072,
+      7495,
+      7921,
+      8335,
+      5195,
+      5549,
+      5914,
+      6261,
+      6599
+    ]
+  },
+  "spans": {
+    "simulate": {
+      "n": 1853,
+      "p50": 0.07,
+      "p95": 0.41,
+      "p99": 1.31,
+      "max": 5.74
+    },
+    "render": {
+      "n": 1849,
+      "p50": 0.62,
+      "p95": 1.76,
+      "p99": 2.95,
+      "max": 22.81
+    },
+    "decode": {
+      "n": 926,
+      "p50": 0.05,
+      "p95": 0.21,
+      "p99": 0.57,
+      "max": 4.73
+    },
+    "decodePost": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "decodeReceive": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "reconcile": {
+      "n": 867,
+      "p50": 0.02,
+      "p95": 0.06,
+      "p99": 0.26,
+      "max": 2.22
+    }
+  },
+  "cpu": {
+    "totalMs": 30774.16,
+    "top": [
+      {
+        "fn": "mark",
+        "ms": 262.41,
+        "pct": 0.85
+      },
+      {
+        "fn": "fillText",
+        "ms": 161.2,
+        "pct": 0.52
+      },
+      {
+        "fn": "drawImage",
+        "ms": 155.07,
+        "pct": 0.5
+      },
+      {
+        "fn": "(garbage collector)",
+        "ms": 145.31,
+        "pct": 0.47
+      },
+      {
+        "fn": "save",
+        "ms": 81.79,
+        "pct": 0.27
+      },
+      {
+        "fn": "send",
+        "ms": 69.74,
+        "pct": 0.23
+      },
+      {
+        "fn": "requestAnimationFrame",
+        "ms": 63.78,
+        "pct": 0.21
+      },
+      {
+        "fn": "drawPopups index-Up7kh-5h.js:10295",
+        "ms": 40.95,
+        "pct": 0.13
+      },
+      {
+        "fn": "createBufferSource",
+        "ms": 40.71,
+        "pct": 0.13
+      },
+      {
+        "fn": "(anonymous) index-Up7kh-5h.js:7485",
+        "ms": 40.2,
+        "pct": 0.13
+      },
+      {
+        "fn": "frame index-Up7kh-5h.js:9518",
+        "ms": 31.98,
+        "pct": 0.1
+      },
+      {
+        "fn": "measureText",
+        "ms": 26.69,
+        "pct": 0.09
+      }
+    ]
+  },
+  "allocations": {
+    "sampledMB": 53,
+    "top": [
+      {
+        "fn": "next",
+        "kb": 9237,
+        "pct": 17.02
+      },
+      {
+        "fn": "drawEntity index-Up7kh-5h.js:10186",
+        "kb": 6327,
+        "pct": 11.66
+      },
+      {
+        "fn": "frame index-Up7kh-5h.js:9518",
+        "kb": 4996,
+        "pct": 9.2
+      },
+      {
+        "fn": "drawExplosion index-Up7kh-5h.js:10159",
+        "kb": 2737,
+        "pct": 5.04
+      },
+      {
+        "fn": "readEntity index-Up7kh-5h.js:7960",
+        "kb": 2183,
+        "pct": 4.02
+      },
+      {
+        "fn": "sparkline index-Up7kh-5h.js:10359",
+        "kb": 2097,
+        "pct": 3.86
+      },
+      {
+        "fn": "#render index-Up7kh-5h.js:9606",
+        "kb": 1859,
+        "pct": 3.43
+      },
+      {
+        "fn": "drawAsteroid index-Up7kh-5h.js:10103",
+        "kb": 1698,
+        "pct": 3.13
+      },
+      {
+        "fn": "drawShipEntity index-Up7kh-5h.js:10045",
+        "kb": 1602,
+        "pct": 2.95
+      },
+      {
+        "fn": "update index-Up7kh-5h.js:514",
+        "kb": 1361,
+        "pct": 2.51
+      },
+      {
+        "fn": "drawPanel index-Up7kh-5h.js:10415",
+        "kb": 1297,
+        "pct": 2.39
+      },
+      {
+        "fn": "serverTick index-Up7kh-5h.js:9512",
+        "kb": 1264,
+        "pct": 2.33
+      }
+    ]
+  },
+  "entities": 19,
+  "serverMatches": [
+    {
+      "room": "open-space-3",
+      "players": 8,
+      "bots": 7,
+      "tickMs": {
+        "p50": 0.356,
+        "p99": 1.892,
+        "max": 2.178
+      }
+    }
+  ],
+  "serverHealth": {
+    "status": "ok",
+    "uptimeS": 37,
+    "rooms": 4,
+    "players": 1,
+    "connections": 1,
+    "droppedMessages": 0,
+    "memory": {
+      "rss": 110985216,
+      "heapUsed": 18749376,
+      "external": 10216781
+    },
+    "eventLoopDelayMs": {
+      "p50": 0.11,
+      "p99": 3.78,
+      "max": 25.88
+    },
+    "eventLoopUtilization": 0.034
+  },
+  "errors": []
+}

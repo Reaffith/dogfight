@@ -1,5 +1,7 @@
 # dogfight
 
+[![CI](https://github.com/Reaffith/dogfight/actions/workflows/ci.yml/badge.svg)](https://github.com/Reaffith/dogfight/actions/workflows/ci.yml)
+
 A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
 Theme: spaceships in a wrap-around arena. Since Lab 5 the game is played on the server: two (up to
@@ -8,7 +10,9 @@ eight) browsers join a room, send their inputs, and the Node server runs the one
 (Node runs the server's `.ts` directly, Vite bundles the client), and every message that crosses the
 wire is parsed by a zod schema from `shared/`. Your own ship is predicted and reconciled, everyone else is
 interpolated 100 ms in the past, so it feels instant at 100 ms of round trip. The offline match against
-a bot from Labs 1–3 is still there ("Local" in the lobby).
+a bot from Labs 1–3 is still there ("Local" in the lobby). Since Lab 7 it is tested (215 Vitest tests,
+13 fast-check properties, a two-browser Playwright scenario, all in CI), the server has bots that play
+through the same input path as people, and the render loop allocates a third of what it did.
 
 ![Two windows in one room at 100 ± 30 ms round trip and 2 % packet loss, netgraph on (Lab 5)](docs/lab-05/dogfight.gif)
 
@@ -43,13 +47,15 @@ npm run build && npm start   # production: http://localhost:8080, Node serves cl
 Pickups: **S** shield (no damage for 6 s), **R** rapid fire (6 s), **H** homing bullets (8 s).
 Asteroids with a red outline hunt ships.
 
-| Script                        | What it does                                                       |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `npm run typecheck`           | `tsc --noEmit` at the root and in every workspace (also in CI)     |
-| `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)     |
-| `npm test`                    | `node --test` in all workspaces: 22 shared + 81 client + 70 server |
-| `npm run build` / `npm start` | build the client / start the server (serves the build on :8080)    |
-| `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`         |
+| Script                        | What it does                                                             |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `npm run typecheck`           | `tsc --noEmit` at the root and in every workspace (also in CI)           |
+| `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)           |
+| `npm test`                    | Vitest in all workspaces: 54 shared + 84 client + 77 server              |
+| `npm run coverage`            | the same with V8 coverage; fails if shared/ drops below 85 %             |
+| `npm run e2e`                 | Playwright: two browsers, one room (builds and starts the server itself) |
+| `npm run build` / `npm start` | build the client / start the server (serves the build on :8080)          |
+| `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`               |
 
 The server is configured only through the environment (`server/.env.example` lists every variable with
 its default; `server/src/config.ts` parses them all with a zod schema and refuses to start on a bad value):
@@ -65,7 +71,8 @@ with `DEV_FAULTS=1`), `?jank=100`,
 `?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments). Lab 5, server rooms:
 `?codec=json`, `?lag=100&jitter=30&drop=2` (the latency injector), `?predict=0`, `?reconcile=0`,
 `?interp=0`, `?delay=N` (interpolation delay in ticks), `?nondet` (Math.random() in the client's
-integrate).
+integrate). Lab 7: `?bots=N` (bots in the offline match), `?marks` (User Timing spans),
+`?worker` (decode snapshots in a Web Worker). Server: `POST /api/rooms/:id/bots {"count": N}`.
 
 ## Layout
 
@@ -73,7 +80,9 @@ integrate).
 package.json               npm workspaces: shared, client, server; `typecheck`
 tsconfig.base.json         strict, noUncheckedIndexedAccess, verbatimModuleSyntax, erasableSyntaxOnly
                            (each workspace has a tsconfig.json that extends it; Lab 6)
-.github/workflows/ci.yml   typecheck → Biome → tests → build, on every push and PR
+.github/workflows/ci.yml   typecheck → Biome → tests + coverage → build → Playwright, on every push and PR
+vitest.config.ts           one Vitest project per workspace, coverage thresholds (Lab 7)
+playwright.config.ts e2e/  the two-browser end-to-end scenario (Lab 7)
 shared/                    code both runtimes run — no DOM, no node: built-ins (Lab 5); compiled
                            without DOM or Node typings, so using either is a type error
   src/ids.ts               branded EntityId / Tick / Seq / Slot / PlayerId and their guards
@@ -83,7 +92,7 @@ shared/                    code both runtimes run — no DOM, no node: built-ins
                            protocol.ts — zod schemas for every message, parseClientMessage/ServerMessage
   src/codec/               binary.ts (the DataView format and its spec), json.ts, index.ts (Codec)
   src/net/                 snapshot.ts, prediction.ts, interpolate.ts, hash.ts, scripted.ts
-  test/  tools/            codec/prediction/determinism tests; Lab 5 and Lab 6 experiments
+  test/  tools/            unit, property (fast-check) and determinism tests; Lab 5–7 experiments
 scripts/dev.ts             npm run dev: server + Vite side by side, one Ctrl+C stops both
 client/                    the browser game (paths in the Lab 1–3 sections below are relative to client/;
                            since Lab 6 every src file is .ts — the names are the same)
@@ -100,9 +109,10 @@ client/                    the browser game (paths in the Lab 1–3 sections bel
     net/                   connection.ts (reconnecting WebSocket), net-game.ts (prediction,
                            reconciliation, interpolation; a WorldView<Slot> to the renderer)
     render/netgraph.ts     the Lab 5 instrument
-    dev/                   URL flags, measurement probe, fault injection
+    dev/                   URL flags, measurement probe, User Timing marks, fault injection
+    net/decode-worker.ts   the Lab 7 worker experiment (off by default)
   public/assets/           manifest, sprite sheets + atlases, sounds, arenas
-  test/ tools/             node:test suites; browser measurements, asset generator
+  test/ tools/             Vitest suites; browser measurements (tools/profile.ts: Lab 7), asset generator
 server/                    (Lab 6: `node src/main.ts` — Node 22.18+ strips the types, no build step)
   .env.example             every setting with its default
   src/
@@ -116,11 +126,12 @@ server/                    (Lab 6: `node src/main.ts` — Node 22.18+ strips the
                            heartbeat, roster/chat broadcast, slow-client policy, the room's match
     match.ts               the authoritative game of one room: 30 Hz, inputs → step → snapshots
     netsim.ts              latency injector: lag, jitter and loss per connection
+    bots.ts heartbeat.ts   server-side bots (the human input path), the ping/pong heartbeat
     ratelimit.ts logger.ts dev-faults.ts
     log/matchlog.ts        object-mode Transform → NDJSON, pipeline() to disk
     log/replay.ts          async generator over a match log; replay list
-  test/                    node:test: units, rooms + streams, HTTP, WebSocket, the real process
-  tools/                   big-log generator and the Lab 4 measurements
+  test/                    Vitest: units, rooms + streams, HTTP, WebSocket, the real process, bots
+  tools/                   big-log generator, the Lab 4 measurements, loadtest.ts (Lab 7)
 docs/                      measured results and screenshots per lab
 ```
 
@@ -1193,20 +1204,20 @@ a type guard instead — `isEntityId(n): n is EntityId`, `isHold(input): input i
 
 ### What TypeScript found
 
-| #   | Where                            | What it was                                                                                                                                                                                       | Fix                                                                        |
-| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | `render/draw` + `ui/hud`         | **A real bug.** Score pop-ups were coloured with `p.player === "bot"`. In a server room `player` is a slot number, never `"bot"` — every player's "+50" was drawn in my colour.                   | The HUD is generic over `P` and asks `isMe(player)`; the pop-up has `mine` |
+| #   | Where                            | What it was                                                                                                                                                                                                                            | Fix                                                                        |
+| --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | `render/draw` + `ui/hud`         | **A real bug.** Score pop-ups were coloured with `p.player === "bot"`. In a server room `player` is a slot number, never `"bot"` — every player's "+50" was drawn in my colour.                                                        | The HUD is generic over `P` and asks `isMe(player)`; the pop-up has `mine` |
 | 2   | `server/match` `receiveInputs`   | `seq + i` for a frame that starts at 2³² − 1 is past the u32 the wire has; the ack then wrapped (`setUint32` is modulo 2³²) and that client's reconciliation kept replaying inputs the server had long applied. `asSeq()` made me ask. | Both decoders reject such a frame; `isSeq` guards the sum                  |
-| 3   | `Match.welcome`                  | `you: this.#slots.get(id)` is `Slot \| undefined`; for a player not in the match the message went out without `you`.                                                                              | Throws instead                                                             |
-| 4   | `sim/players` `findSafeSpot`     | Returned `null` when `tries` was 0; all three callers dereferenced the result (6 × "possibly null").                                                                                              | Starts from the arena centre                                               |
-| 5   | `sim/ship` `fire`                | `this.world.spawn(...)` with `world: World \| null`: a ship that fired before it was spawned threw a TypeError.                                                                                   | Checked                                                                    |
-| 6   | `sim/players` `spawnShipFor`     | `world.players.get(id)` unchecked: spawning for an unknown player failed three lines later with "cannot set properties of undefined".                                                             | A clear error                                                              |
-| 7   | `sim/players` `removePlayer`     | `player.left = true` added a property the object never had (and changed its shape — a Lab 7 topic).                                                                                               | Declared in `PlayerRecord`, set to `false` on creation                     |
-| 8   | `client/net-game`, `sim/game`    | Five fields of `NetGame` (`myHoming`, `lastThrust`, `tickRate`, `seed`, `renderTick`) and `World.arena` appeared wherever they were first assigned.                                               | Declared and initialised                                                   |
-| 9   | `server/ws`                      | `s.room` and `s.player` were two nullables that are always set together; TypeScript can't know that ("`s.player` is possibly null" × 5).                                                          | One `seat: { room, player } \| null`                                       |
-| 10  | snapshot `bullet.seq`            | Named like the u32 input `Seq` but only its low 16 bits travel; the client had to remember to mask.                                                                                               | Renamed `seq16`, a plain `number` that can't be passed as a `Seq`          |
-| 11  | `http`, `static`, `ws`           | `new URL(req.url, …)` with `req.url: string \| undefined`; `err.code` on an `unknown` from `catch`.                                                                                               | `req.url ?? "/"`, `errorCode(err)`                                         |
-| 12  | `net/snapshot` `toProtocolEvent` | Had a `default: return null` and callers that skipped `null`: the `never` default showed every event type is handled — the `null` branch was dead code.                                           | Exhaustive switch                                                          |
+| 3   | `Match.welcome`                  | `you: this.#slots.get(id)` is `Slot \| undefined`; for a player not in the match the message went out without `you`.                                                                                                                   | Throws instead                                                             |
+| 4   | `sim/players` `findSafeSpot`     | Returned `null` when `tries` was 0; all three callers dereferenced the result (6 × "possibly null").                                                                                                                                   | Starts from the arena centre                                               |
+| 5   | `sim/ship` `fire`                | `this.world.spawn(...)` with `world: World \| null`: a ship that fired before it was spawned threw a TypeError.                                                                                                                        | Checked                                                                    |
+| 6   | `sim/players` `spawnShipFor`     | `world.players.get(id)` unchecked: spawning for an unknown player failed three lines later with "cannot set properties of undefined".                                                                                                  | A clear error                                                              |
+| 7   | `sim/players` `removePlayer`     | `player.left = true` added a property the object never had (and changed its shape — a Lab 7 topic).                                                                                                                                    | Declared in `PlayerRecord`, set to `false` on creation                     |
+| 8   | `client/net-game`, `sim/game`    | Five fields of `NetGame` (`myHoming`, `lastThrust`, `tickRate`, `seed`, `renderTick`) and `World.arena` appeared wherever they were first assigned.                                                                                    | Declared and initialised                                                   |
+| 9   | `server/ws`                      | `s.room` and `s.player` were two nullables that are always set together; TypeScript can't know that ("`s.player` is possibly null" × 5).                                                                                               | One `seat: { room, player } \| null`                                       |
+| 10  | snapshot `bullet.seq`            | Named like the u32 input `Seq` but only its low 16 bits travel; the client had to remember to mask.                                                                                                                                    | Renamed `seq16`, a plain `number` that can't be passed as a `Seq`          |
+| 11  | `http`, `static`, `ws`           | `new URL(req.url, …)` with `req.url: string \| undefined`; `err.code` on an `unknown` from `catch`.                                                                                                                                    | `req.url ?? "/"`, `errorCode(err)`                                         |
+| 12  | `net/snapshot` `toProtocolEvent` | Had a `default: return null` and callers that skipped `null`: the `never` default showed every event type is handled — the `null` branch was dead code.                                                                                | Exhaustive switch                                                          |
 
 Most of these are not "type errors" in the naive sense: they are a `Map.get` or a nullable field that
 was never checked, an assumption that two fields change together, a number that means two things —
@@ -1313,3 +1324,335 @@ fail the schema and counts them; the HUD colours pop-ups by `isMe`; the test ent
   type" into a compile error at every switch that has to handle it.
 - With the native compiler and Node's type stripping, TypeScript costs ~2 s of checking and no build
   step; the real cost was the 100 KB of zod in the bundle.
+
+## Lab 7 — Engines, Memory, and Tests: How V8 Runs the Game, and How I Prove It Works
+
+### What I built
+
+**Tests — M1.** All three packages moved from `node:test` to **Vitest 5** (one `vitest.config.ts` at
+the root with a project per workspace; `npm test` runs them all, `npm run coverage` adds V8 coverage
+with thresholds). **215 tests** (54 shared + 84 client + 77 server). The 17 suites that existed switched
+from `node:test` to Vitest's `describe`/`test` with their assertions unchanged (still JavaScript
+importing the `.ts` modules); the new ones are TypeScript —
+`shared/test/units.test.ts`,
+`shared/test/properties.test.ts`, `client/test/timers.test.ts` and
+`server/test/heartbeat-and-bots.test.ts`:
+
+- **Units with known inputs:** `Vector2` (pure, frozen `ZERO`), wrapping on the torus, `integrate` —
+  one step of thrust from rest is exactly `v = thrust·dt·(1 − drag·dt)`, thrust forever converges to
+  the speed cap, brake and drag; collisions — touching is not overlapping, through the seam, the broad
+  phase finds every pair once, and **tunnelling**: collisions are checked at the end of a step, not
+  along the path; a bullet and a ship overlap in a 34-px window, and head-on they close at
+  560 + 480 = 1 040 px/s — 34.7 px per step at the server's 30 Hz, so a bullet _can_ jump the ship,
+  at 60 Hz (17.3 px) it can't (documented, not fixed);
+  `World` determinism (two worlds, 1 000 steps, equal to the last bit; the Lab 5 hash `22f7cef2`
+  pinned); reconciliation as a pure function (server state + replay of unacknowledged inputs);
+  branded-id guards; the `Bus`; the token bucket; the object pools.
+- **Fake timers** (`vi.useFakeTimers()`): the fixed-step loop — 16 ms frames still give exactly 60
+  steps per simulated second, a 1-s hitch is clamped to 0.25 s (15 catch-up steps, not 60); the
+  reconnect back-off fires exactly when `0.75 × min(max, base·2ⁿ⁻¹)` says; the server heartbeat —
+  a socket that misses two pongs in a row is terminated, one that answers stays; the token bucket
+  refills at `rate` per second of fake time.
+- **13 fast-check properties** (`shared/test/properties.test.ts`, generators in `arbitraries.ts`):
+
+  | Property                                                                                                    | Runs             |
+  | ----------------------------------------------------------------------------------------------------------- | ---------------- |
+  | binary round trip: `decode(encode(s)) ≈ s`, every field within its quantization (angle ±5·10⁻⁵)             | 300              |
+  | the JSON codec's round trip is exact and passes the zod schema — except for −0 (below)                      | 150              |
+  | length: the encoded frame is exactly as long as the spec says                                               | 100              |
+  | garbage: any bytes decode to a snapshot or throw `CodecError` — nothing else                                | 3 000            |
+  | every truncation of a valid frame is a `CodecError`                                                         | 200              |
+  | every `Controls` survives the packed buttons byte                                                           | 100              |
+  | a single entity and a single event round-trip on their own                                                  | 100              |
+  | `parseClientMessage` accepts every generated valid message                                                  | 500              |
+  | … and rejects every mutation of one (missing field, extra field, unknown type, bad value) with a close code | 500              |
+  | `encodeMessage → parseClientMessage` is the identity on valid messages                                      | 100              |
+  | ships stay in the arena over 1 000 random input steps and never exceed max speed                            | 10 × 1 000 steps |
+  | `integrate`: speed is bounded, drag never speeds a coasting ship up                                         | 100              |
+  | determinism: the same seed and inputs give the same world, tick by tick                                     | 15               |
+
+  ```ts
+  test("round trip: decode(encode(s)) ≈ s, every field within its quantization", () => {
+    fc.assert(
+      fc.property(snapshot, (s) => {
+        expectSnapshotClose(bin.decodeSnapshot(bin.encodeSnapshot(s)), s);
+      }),
+      { numRuns: 300 },
+    );
+  });
+  ```
+
+**Coverage** (`npm run coverage`, V8): **shared/ 96.5 % statements, 89.3 % branches, 98.7 % functions,
+98.7 % lines**; the thresholds in `vitest.config.ts` fail the run below 85 %.
+
+**End-to-end and CI — M2.** `e2e/two-players.spec.ts` (Playwright; `playwright.config.ts` starts the
+built server through `webServer`): two browser contexts join one room, each sees both names in the
+roster; A holds ↑ and → and B must see A's ship move within 500 ms (it does, 243–390 ms after the key
+press, read through the `?probe` hook `window.__dogfight`); A sends a chat line and B receives it.
+`.github/workflows/ci.yml` on every push and PR: `npm ci` → typecheck → Biome (lint + format) →
+`npm run coverage` → build → `playwright install --with-deps chromium` → e2e; the Playwright report is
+uploaded as an artifact when it fails; npm's download cache is keyed by the lockfile
+(`setup-node` with `cache: npm`). Badge at the top of this file. **Biome** with `noFloatingPromises` and `noMisusedPromises` (its type-aware nursery
+rules) as errors. Run on the Lab 5 code they find 4 floating promises: `lobby.refresh()` from a
+`setInterval` and once at start, `boot()` twice in `client/src/main.js`, and
+`app.close().finally(() => process.exit(1))` in the server's crash handler — if `close()` rejects,
+`.finally` passes the rejection on and nobody handles it. All four were already marked `void` during the
+Lab 6 rewrite (each of those functions reports its own errors), so the rule found nothing new in the
+TypeScript code; in CI it keeps it that way.
+
+**Bots — M4.** `server/src/bots.ts`: a `Bot` is a seat in the match whose input comes from
+`botControls(world, playerId)` (the offline game's opponent: hunts the nearest enemy, keeps its
+distance, fires when aligned) and goes through `Match.receiveInputs` — the same function, the same
+`Controls` and the same sequence numbers a WebSocket player's binary INPUT frame produces; the match
+cannot tell. `POST /api/rooms/:id/bots {"count": 7}` adds them (`DELETE` removes them), the roster
+and `/api/stats` show them. In the browser, `?bots=8` fills the offline match with bots.
+
+**Instrumentation.** `client/src/dev/marks.ts`: with `?marks`, `simulate`, `render`, `decode` and
+`reconcile` are wrapped in `performance.mark`/`measure` (the User Timing track in DevTools); without
+the flag the spans are a no-op. The frame-time samples of Lab 1 (`?probe`) live in a preallocated
+`Float64Array` now, so measuring does not allocate either.
+
+### Profiling method
+
+`client/tools/profile.ts` drives a real Chromium 153 (headful, under Xvfb — `requestAnimationFrame`
+timing in a headless browser is not real) through the DevTools protocol for 30 s of play with 8 ships:
+**room** = me + 7 server bots in a server room (heavy shooting: I fire the whole time), **offline** =
+`?bots=8`, the whole simulation in the page. Two modes, because the profilers disturb what they
+measure — the sampling heap profiler and the CPU profiler allocate, and "sampling profiler" even
+shows up as a GC reason:
+
+- **clean** — only a trace (GC events with their reason and pause, frames) and the page's own
+  frame samples. This run counts GC pauses and frame times. Two runs per row.
+- **profile** — CPU profile (self time), sampling heap profile with
+  `includeObjectsCollectedByMinorGC/MajorGC` (without them the sampler only reports what is still alive
+  at the end, i.e. not garbage), and the User Timing spans. This run says _who_ does the work.
+
+Environment: a 2-vCPU Linux container, Chromium 153 with software rendering under Xvfb, Node 22.23.
+"Frame interval" is rAF to rAF (vsync is 16.7 ms); "frame work" is the time spent inside the rAF
+callback (simulate + render). Raw data: `docs/lab-07/{clean,profile}-{room,offline}-{before,after}*`
+(the `.cpuprofile` files open in DevTools → Performance).
+
+### Before → after (30 s, 8 ships)
+
+| 30 s, 8 ships                           | room, before                    | room, after                 | offline, before          | offline, after                  |
+| --------------------------------------- | ------------------------------- | --------------------------- | ------------------------ | ------------------------------- |
+| frame interval p50 / p95 / p99, ms      | 16.7 / 16.8 / 16.8              | 16.7 / 16.8 / 16.8          | 16.7 / 16.8 / 16.8–33.3  | 16.7 / 16.8 / 16.8–33.3         |
+| **frame work p50 / p95 / p99, ms**      | 1.1–1.2 / 3.0–3.7 / **4.8–5.4** | 0.7 / 2.4–2.8 / **3.7–4.4** | 1.0–1.1 / 3.4 / **5.0**  | 0.7–0.8 / 2.9–3.3 / **4.5–4.8** |
+| frame work max, ms                      | 31–55                           | 15–34                       | 27–35                    | 26–31                           |
+| frames with interval > 25 ms            | 9–11                            | 8–18                        | 6–21                     | 19–24                           |
+| **minor GCs** (count, total, max pause) | 28–30, 55–68 ms, 4.5 ms         | **12–14**, 19–48 ms, 19 ms¹ | 61–62, 67–89 ms, 10 ms   | **21–23**, 34–39 ms, 5.4 ms     |
+| **major GCs** (count, total, max pause) | 12–16, 64–96 ms, 12.5 ms        | **9–11**, 46–53 ms, 10.4 ms | 18–22, 75–93 ms, 11.0 ms | **12–13**, 82–83 ms, 13.2 ms    |
+| JS heap (min–max), MB                   | 5.0–11.6                        | 4.7–9.3                     | 3.4–6.8                  | 3.4–6.2                         |
+| **allocated in 30 s** (sampled)         | 157 MB                          | **51 MB** (−68 %)           | 121 MB                   | **48 MB** (−60 %)               |
+| spans p50 / p99, ms: simulate           | 0.08 / 2.51                     | 0.09 / 1.61                 | 0.17 / 2.34              | 0.19 / 2.64                     |
+| render                                  | 1.12 / 4.67                     | 0.72 / 3.27                 | 0.85 / 4.05              | 0.50 / 3.19                     |
+| decode / reconcile                      | 0.06 / 1.63, 0.02 / 0.91        | 0.07 / 0.53, 0.02 / 0.11    | —                        | —                               |
+
+Ranges are the two clean runs; allocations and spans come from the profiled run. ¹ One scavenge of
+19 ms in one run (the other: 4 ms max) — a stall of the machine rather than of the heap, which was
+the same size as in every other scavenge.
+
+**Top allocators before** (sampled, room): `drawArena` **33 %** (offline: **42 %**) — 260
+`rgba(220, 230, 255, ${alpha})` template strings, one per star, every frame; `NetGame.#toRender`
+8.7 % — a new array of new render objects (with new `{x, y}` positions) per frame; `drawWrapped` 4.5 % —
+two small arrays per entity per frame. **Top self time** (excluding idle and the profiler's own
+`performance.mark`): `drawArena` 441 ms, the garbage collector 354 ms, `measureText` 206 ms.
+
+![CPU flame chart before: 120 ms around the busiest GC](docs/lab-07/flame-before.png)
+
+What I changed, in the order of the measured share:
+
+| Change                                                                                                                                                                                                                                                                  | Measured on                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| The arena backdrop (fill, grid, 260 stars) is painted once into an off-screen canvas at the screen's resolution and copied with one `drawImage`; star colours are built once                                                                                            | `drawArena`: 33–42 % → gone                       |
+| `NetGame` keeps a render cache: one reused render object per entity id, positions written in place, dropped when the entity leaves; the cache doubles as the id index                                                                                                   | `#toRender` 8.7 % → gone                          |
+| `drawWrapped` computes two offsets instead of two arrays; particle colours come from two 17-entry shade tables                                                                                                                                                          | 4.5 % + 3.4 % → gone                              |
+| The scoreboard and the netgraph's text are cached as off-screen panels and redrawn only when a value changes; the HUD's extra lines are built lazily                                                                                                                    | `drawScoreboard`, `sparkline`, `measureText`      |
+| Simulation hot loops allocation-free: `World` iterates `Map.values()` with `forEach` (no iterator result objects, no `[key, value]` pairs), `botControls` and homing measure distances with `wrapDelta`/`Math.hypot` instead of a `Vector2` per entity per bot per step | `next` 9.5 % → 7.9 %, `botControls` 3.8 % → < 1 % |
+| **Particles pooled** (`shared/src/sim/explosion.ts`): a dead explosion returns its particles, the next takes them                                                                                                                                                       | particles live up to 1 s → promoted               |
+| **Bullets pooled** (`Bullet.take`/`Bullet.release`, the world's sweep releases)                                                                                                                                                                                         | below                                             |
+| Server: `Match` keeps its tick-time samples in a ring buffer (`Float64Array`), not a growing array that was `shift()`ed                                                                                                                                                 | `push` 1.7 % of the server's busy time            |
+
+**Bullet pool, measured on its own** (`node shared/tools/lab7-bullet-pool.ts`: 8 bots, 7 200 steps,
+`--trace-gc-nvp`, median of 3): **1 266 KB promoted by 83 scavenges without the pool, **981 KB with it (−22 %)**, the same 2 264 shots; no mark-compact in either run (Node's heap is roomier than a tab's)**. Bullets live 1.1 s — long enough to survive two scavenges, so
+an unpooled bullet is copied twice and then dies in the old generation, where only a major GC can
+reclaim it. The pool cut the bytes promoted to the old generation by a fifth in a simulation-only run
+(in the browser, where rendering fills the young generation faster, more of them would be promoted).
+Step time did not change.
+
+**After** — top allocators (room): iterator `next` 18 % (`for…of` loops outside the simulation),
+`drawEntity` 11 %, `frame` 10 %, `readEntity` 4 % — the decoder
+builds a fresh object graph per snapshot (≈ 1 KB, 30 Hz) and the interpolation buffer keeps 24 of them
+(0.8 s): **these are the objects that still reach the old generation**. Self time: no function of
+mine above 0.3 % of the session; `fillText`, `drawImage` and the garbage collector (162 ms in 30 s,
+was 354) lead.
+
+![CPU flame chart after](docs/lab-07/flame-after.png)
+
+![Allocated in 30 s, before and after](docs/lab-07/allocations.png)
+
+**The target — no major GC during play, p99 frame < 16.7 ms.** The p99 of the frame _work_ is
+3.7–4.8 ms, a quarter of the budget, and the rAF interval's p99 is the vsync itself (16.8 ms). Major
+GCs went from 12–22 to 9–13 per 30 s, but not to zero. Every one of them is the same kind — "finalize
+incremental marking via task": V8 marks the old generation concurrently and incrementally and then
+stops the main thread for the final step, 8–13 ms at most. With a 5–9 MB heap the old generation's
+limit is small, so what still gets promoted (decoded snapshots kept 0.8 s for interpolation, render
+objects of entities that live for minutes, cached text) starts a cycle every 2–3 s. A pause of
+≤ 13 ms next to ~1 ms of frame work fits inside a frame; of the frames longer than 25 ms (8–24 per
+30 s, 0.4–1.2 %) only 0–3 contained a major GC — the trace of the others shows `Paint`: software
+rasterization under Xvfb on a 2-vCPU container, not my code. To reach zero I would have to stop
+allocating per snapshot — decode into preallocated, reused snapshot slots (a structure-of-arrays
+buffer of `Float32Array`s) — which is the lab's stretch goal, not done.
+
+**Server — `--cpu-prof` under load** (`SERVER_PROF=1` on the load test below, the whole ramp from 8 to
+512 players; self time as a share of the 5.1 s the process was busy): `writev` 14.9 % (socket writes), the garbage collector 7.2 %,
+`(program)` 7.0 %, `World.step` 6.4 %, **`findCollisionsNaive` 3.9 %**, `Match.step` 3.6 %,
+`buildSnapshot` 2.2 %. The all-pairs collision check is _not_ the hot spot — with ≤ 30 entities per
+room it is 435 pair checks per tick — so it stays; a spatial hash would pay off only with hundreds of
+entities in one room. Tick time per room (p99 over the run, the same 512 players): **3.09 → 1.76 and 2.31
+ms** after the simulation changes; event-loop busy per 33 ms tick: 19.0 → 17.0 and 19.7 (two runs: within the run-to-run noise of this machine) ms.
+
+### Web Worker: decoding snapshots off the main thread — no-go
+
+`?worker` moves `decodeSnapshot` into `client/src/net/decode-worker.ts`: the socket's `ArrayBuffer`
+is **transferred** to the worker (zero-copy), the worker decodes it and posts the snapshot object
+back (structured clone). Same room session, two runs each, User Timing spans on the main thread:
+
+| Per snapshot, main thread               | inline              | worker                                                          |
+| --------------------------------------- | ------------------- | --------------------------------------------------------------- |
+| decode (p50 / p99)                      | 0.05 / 0.57–0.96 ms | —                                                               |
+| `postMessage` with transfer (p50 / p99) | —                   | 0.07–0.08 / 1.5–1.8 ms                                          |
+| receiving the clone (p50 / p99)         | —                   | 0.09 / 0.53–0.66 ms                                             |
+| total                                   | **0.05 ms**         | **0.16 ms** (3× more), and the snapshot arrives a message later |
+| frame work p99                          | 4.2–5.0 ms          | 4.4–4.6 ms                                                      |
+
+The decode of a ≈ 1 KB snapshot is cheaper than the two messages it would replace: posting costs
+about as much as decoding, and receiving the structured clone of the decoded object graph is exactly
+the allocation work the decode did. Worth it only for work that is large compared with its input and
+output (a replay of minutes, path-finding for 100 bots) — not for 30 small messages a second. The
+code stays behind the flag, off by default.
+
+### Load test: how many players one process holds
+
+`node server/tools/loadtest.ts 8,32,64,128,256,384,512,768` starts the server, opens N headless
+WebSocket clients (8 per room) that send one binary INPUT per tick along a scripted path — turning,
+thrusting, firing — and count the snapshot bytes they receive; after a warm-up it samples `/health`
+and `/api/stats` for 12 s per step. The generator shares the 2 vCPUs with the server.
+
+| players (rooms) | tick p50 / p99, ms | event loop busy (ELU) | busy per 33 ms tick | tick lateness p99 | RSS    | sent to clients |
+| --------------- | ------------------ | --------------------- | ------------------- | ----------------- | ------ | --------------- |
+| 8 (1)           | 0.45 / 3.26        | 0.04                  | 1.3 ms              | 1.53 ms           | 117 MB | 0.2 MB/s        |
+| 32 (4)          | 0.24 / 2.04        | 0.06                  | 2.1 ms              | 1.6 ms            | 119 MB | 0.8 MB/s        |
+| 64 (8)          | 0.22 / 2.27        | 0.11                  | 3.6 ms              | 1.99 ms           | 121 MB | 1.7 MB/s        |
+| 128 (16)        | 0.21 / 2.15        | 0.19                  | 6.3 ms              | 3.3 ms            | 136 MB | 3.3 MB/s        |
+| 256 (32)        | 0.19 / 2.46        | 0.32                  | 10.7 ms             | 8.48 ms           | 144 MB | 6.6 MB/s        |
+| 384 (48)        | 0.18 / 2.3         | 0.45                  | 14.9 ms             | 15.44 ms          | 151 MB | 10.0 MB/s       |
+| 512 (64)        | 0.17 / 2.31        | 0.59                  | 19.7 ms             | 26.91 ms          | 157 MB | 13.3 MB/s       |
+| 768 (96)        | 0.18 / 3.06        | 0.86                  | 28.7 ms             | **59.34 ms**      | 169 MB | 20.4 MB/s       |
+
+The table is the final code (`docs/lab-07/loadtest-after-2.json`); the chart adds the run before the
+Lab 7 changes and an earlier run of the final code (`loadtest-before.json`, `loadtest-after-1.json`) —
+their spread is the noise of a shared 2-vCPU machine: at 512 players the event loop was busy
+0.51–0.59 of the time in runs of the same code.
+
+![Event loop busy per 33 ms tick and tick lateness, by players](docs/lab-07/loadtest.png)
+
+A room's tick never comes close to 33 ms (p50 0.15–0.4 ms, p99 ≤ 3.6 ms). What runs out is the event
+loop: all rooms' ticks, every socket's writes and reads share one thread, and its busy time grows
+linearly at ≈ 35 µs per player per tick. At 768 players it is busy 78–86 % of the time and ticks start
+35–59 ms late — more than a whole tick. Lateness crosses 33 ms at ≈ 560 players in the worse run and
+≈ 750 in the better one: **capacity ≈ 550 players (≈ 70 rooms of 8) per process on this machine**, the
+worse run's number; above that the world runs late. The bottleneck is CPU on the event loop, spent mostly
+_around_ the simulation — socket writes 15 %, GC 7 % — not in it, which I know from the flat per-room
+tick time and the profile. In production the first limit will be bandwidth: 27 KB/s per player is
+≈ 20 MB/s at 768 players, more than a 100 Mbit/s VPS uplink (Lab 8 will measure it).
+
+### Console experiments
+
+- **Deopt** (`node --allow-natives-syntax`, the lab's snippet): `%GetOptimizationStatus(add)` after
+  `%OptimizeFunctionOnNextCall` = `0b1010001` (81: is-function, optimized, TurboFanned); after
+  `add('a', 'b')` = `0b1` — deoptimized: the code assumed small integers and a string arrived.
+- **Shapes vs typed arrays** (sum of `.x` over 10⁶ points, median of 50 after 20 warm-up runs):
+  one shape **2.25–2.46 ms**; every 10th object with an extra `.z` (two shapes, a polymorphic
+  load) **2.60–2.80 ms**; a `Float32Array` **0.87–1.04 ms** — and no objects for the GC at all.
+- **Worker: clone vs transfer** of a 50 MB `ArrayBuffer` (Chromium): clone **64–101 ms**, the sender
+  keeps its 52 428 800 bytes; transfer **2–5 ms**, the sender's `byteLength` is 0 afterwards.
+- **`fc.float()` vs `fc.double()`** with `Math.fround(x) === x`: `float` passes (every 32-bit float is
+  its own `fround`); `double` fails at once and shrinks to **`-5e-324`** — the smallest subnormal, whose
+  nearest float32 is `-0`.
+
+### What the tests found
+
+| #   | Found by                 | What                                                                                                                                         | Done                                                                    |
+| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | JSON round-trip property | The first run shrank to one ship with `angle: -0`: `JSON.stringify(-0)` is `"0"`, so the JSON codec is not exact                             | harmless for an angle; the property says so                             |
+| 2   | in-arena property        | "Every entity stays in the arena" failed: a bullet fired near the edge spawns at `pos + muzzle` without wrapping and is outside for one step | the property is about ships; the renderer already draws the seam copies |
+| 3   | tunnelling unit test     | At 30 Hz a head-on bullet can skip a ship                                                                                                    | documented (above)                                                      |
+| 4   | Vitest's parallel runs   | The event-loop-delay test of Lab 4 read the histogram right after resetting it — a flake                                                     | waits 50 ms after the reset                                             |
+| 5   | `noFloatingPromises`     | 4 floating promises in the Lab 5 code                                                                                                        | fixed in Lab 6                                                          |
+| 6   | fast-check shrinking     | Shrinking 1 000-step input arrays took minutes                                                                                               | `endOnFailure` + fewer runs for the expensive properties                |
+
+### Tests
+
+`npm test`: 215 Vitest tests (54 shared + 84 client + 77 server) in ~11 s; `npm run coverage` the
+same with V8 coverage (shared/ ≥ 85 % or the run fails); `npm run e2e` the Playwright scenario
+against a production build.
+
+### Reflection
+
+- **V8's pipeline.** Source → parser (lazily: inner functions are only pre-parsed until called) →
+  bytecode for Ignition, which runs at once and records type feedback per operation → Sparkplug
+  (baseline machine code) → Maglev → TurboFan, each tier chosen when a function has used up its
+  "interrupt budget" (enough calls and loop iterations) and its feedback is stable. A deopt happens
+  when an optimized assumption fails at run time — a map check, a small-integer check, an
+  out-of-bounds read. Mine: `add('a', 'b')` above. In the game the same would happen if `integrate`
+  ever received a string from an unparsed message — one more reason the protocol is parsed at the
+  boundary and the simulation only ever sees numbers.
+- **Hidden classes.** Objects built the same way share a shape (a map: which properties at which
+  offsets). `obj.x` at a call site that has seen one shape is a check and a load; 2–4 shapes is a
+  short linear search; beyond that the site goes megamorphic — a hash lookup every time. Constructors
+  set every field, in the same order, always; never add a field later or `delete` one. That is why
+  `Entity.reinit` sets the fields in the constructor's order, and a test checks that a pooled bullet
+  has the same keys in the same order as a new one.
+- **Generational GC.** The young generation is small and collected by copying the survivors
+  (scavenge): the cost is proportional to what survives, and almost nothing does, so it is cheap. The
+  old generation is large and collected by marking everything reachable — concurrently and
+  incrementally, but with a final pause. A short-lived particle dies in the nursery for free; one that
+  lives 1 s is copied twice, promoted, and becomes old-generation garbage that only the expensive
+  collection can reclaim.
+- **Top allocator and pooling.** `drawArena`'s per-frame colour strings (33–42 % of all bytes); fixed
+  by painting the backdrop once. Pooling's downsides: a stale reference to a recycled object silently
+  sees someone else's state (the world must be the only owner of a bullet); every field must be reset
+  (a forgotten `homing` would make a recycled bullet home); the pool keeps memory forever, so it is
+  capped; and a pooled object is old, so storing a new young object in it (a bullet's new `pos`
+  every step) goes through the write barrier.
+- **Typed arrays** are dense, homogeneous and unboxed: no object per element, no pointer for the GC
+  to trace, sequential in memory (2.5× faster in the experiment). Lost: objects with methods and names
+  (`e.pos.x` becomes `x[i]`), a dynamic size (fixed length, free lists by hand), mixed types and
+  references, and — for `Float32Array` — precision, which also matters for determinism.
+- **Workers**: structured clone (copies, O(size); 50 MB ≈ 70–100 ms), transfer (moves an
+  `ArrayBuffer`, O(1), the sender loses it), `SharedArrayBuffer` + `Atomics` (no copy at all, needs
+  cross-origin isolation and your own synchronization). Mine lost because the work per message was
+  smaller than the two messages.
+- **Property vs example tests.** Examples pin a known case and document it (tunnelling at 30 Hz, the
+  exact `integrate` step); properties cover a space no one would enumerate (every snapshot, every
+  mutation of a message). On a failure fast-check shrinks: it retries smaller variants of the failing
+  input until none fails, so I got "one ship, `angle: -0`" instead of a 40-entity snapshot.
+- **`no-floating-promises` in a server**: an un-awaited promise that rejects is an unhandled
+  rejection — in Node ≥ 15 that terminates the process, for every player in every room — and if it
+  doesn't reject, the code after it runs before the work is done (closing a log before it is flushed).
+- **The bottleneck** at ≈ 550 players is the CPU of the one event loop — writes to 700 sockets 30
+  times a second, GC, then the simulation; I know because the per-room tick stays flat while the
+  event loop's utilization and the timer lateness grow linearly with players, and the profile has the
+  simulation at ~15 % of the busy time and collisions at 4 %.
+
+### What I learned
+
+- Measure before touching anything: the top allocator was a line I would never have suspected — the
+  stars — and the "obvious" one, collisions, was 4 % of the server.
+- A profiler changes what it measures: the allocation sampler triggers GCs, `performance.mark` was
+  the top self-time function in the profiled runs. One run to count, another to explain.
+- Allocation is only half of the GC story; lifetime is the other. Short-lived garbage is nearly free,
+  objects that live a second are what fill the old generation.
+- The tests made the optimizations possible: the Lab 5 hash still pins every bit of the simulation, so
+  rewriting its loops, pooling its bullets and particles changed nothing a test could see.

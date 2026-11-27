@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-27T21:20:41.389Z",
+  "node": "v22.23.5",
+  "cpus": 2,
+  "steps": [
+    {
+      "players": 8,
+      "rooms": 1,
+      "tickP50Ms": 0.42,
+      "tickP99Ms": 3.31,
+      "timerLateP99Ms": 1.24,
+      "eventLoopUtilization": 0.041,
+      "budgetUsedMsPerTick": 1.4,
+      "rssMB": 107,
+      "overruns": 0,
+      "kbPerSecDown": 214
+    },
+    {
+      "players": 32,
+      "rooms": 4,
+      "tickP50Ms": 0.23,
+      "tickP99Ms": 2.19,
+      "timerLateP99Ms": 1.62,
+      "eventLoopUtilization": 0.059,
+      "budgetUsedMsPerTick": 2,
+      "rssMB": 110,
+      "overruns": 0,
+      "kbPerSecDown": 875
+    },
+    {
+      "players": 64,
+      "rooms": 8,
+      "tickP50Ms": 0.2,
+      "tickP99Ms": 4.11,
+      "timerLateP99Ms": 4.05,
+      "eventLoopUtilization": 0.093,
+      "budgetUsedMsPerTick": 3.1,
+      "rssMB": 118,
+      "overruns": 0,
+      "kbPerSecDown": 1693
+    },
+    {
+      "players": 128,
+      "rooms": 16,
+      "tickP50Ms": 0.19,
+      "tickP99Ms": 2.4,
+      "timerLateP99Ms": 3.31,
+      "eventLoopUtilization": 0.161,
+      "budgetUsedMsPerTick": 5.4,
+      "rssMB": 133,
+      "overruns": 0,
+      "kbPerSecDown": 3466
+    },
+    {
+      "players": 256,
+      "rooms": 32,
+      "tickP50Ms": 0.17,
+      "tickP99Ms": 2.63,
+      "timerLateP99Ms": 6.95,
+      "eventLoopUtilization": 0.289,
+      "budgetUsedMsPerTick": 9.6,
+      "rssMB": 139,
+      "overruns": 2,
+      "kbPerSecDown": 6921
+    },
+    {
+      "players": 384,
+      "rooms": 48,
+      "tickP50Ms": 0.17,
+      "tickP99Ms": 2.63,
+      "timerLateP99Ms": 8.9,
+      "eventLoopUtilization": 0.421,
+      "budgetUsedMsPerTick": 14,
+      "rssMB": 142,
+      "overruns": 3,
+      "kbPerSecDown": 10136
+    },
+    {
+      "players": 512,
+      "rooms": 64,
+      "tickP50Ms": 0.17,
+      "tickP99Ms": 3.09,
+      "timerLateP99Ms": 15.28,
+      "eventLoopUtilization": 0.57,
+      "budgetUsedMsPerTick": 19,
+      "rssMB": 146,
+      "overruns": 4,
+      "kbPerSecDown": 13532
+    }
+  ]
+}

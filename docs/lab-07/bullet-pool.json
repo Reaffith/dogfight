@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-27T21:35:20.607Z",
+  "node": "v22.23.5",
+  "steps": 7200,
+  "runs": 3,
+  "note": "median of the runs; 8 bots, Classic arena, seed 7, dt 1/60",
+  "summary": {
+    "new": {
+      "scavenges": 83,
+      "promotedKB": 1266,
+      "markCompacts": 0,
+      "markCompactPauseMs": 0,
+      "fired": 2264,
+      "stepMsTotal": 284
+    },
+    "pool": {
+      "scavenges": 83,
+      "promotedKB": 981,
+      "markCompacts": 0,
+      "markCompactPauseMs": 0,
+      "fired": 2264,
+      "stepMsTotal": 290
+    }
+  },
+  "runsRaw": {
+    "pool": [
+      {
+        "scavenges": 83,
+        "promotedKB": 981,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 304
+      },
+      {
+        "scavenges": 84,
+        "promotedKB": 988,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 256
+      },
+      {
+        "scavenges": 80,
+        "promotedKB": 978,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 290
+      }
+    ],
+    "new": [
+      {
+        "scavenges": 84,
+        "promotedKB": 1271,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 224
+      },
+      {
+        "scavenges": 83,
+        "promotedKB": 1265,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 288
+      },
+      {
+        "scavenges": 83,
+        "promotedKB": 1266,
+        "markCompacts": 0,
+        "markCompactPauseMs": 0,
+        "fired": 2264,
+        "stepMsTotal": 284
+      }
+    ]
+  }
+}

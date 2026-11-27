@@ -1,0 +1,452 @@
+{
+  "label": "after",
+  "scenario": "offline",
+  "mode": "profile",
+  "seconds": 30,
+  "date": "2026-11-27T21:45:32.605Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
+  "frames": {
+    "interval": {
+      "n": 2127,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50
+    },
+    "work": {
+      "n": 2127,
+      "p50": 0.8,
+      "p95": 3.4,
+      "p99": 4.9,
+      "max": 23
+    },
+    "over25ms": 8,
+    "over16_7msWork": 1
+  },
+  "gc": {
+    "minor": {
+      "count": 25,
+      "totalMs": 25.59,
+      "maxMs": 4.05,
+      "types": {
+        "allocation failure": 25
+      },
+      "heapAfterKB": [
+        4123,
+        4176,
+        4285,
+        4371,
+        4420,
+        4460,
+        4532,
+        4570,
+        4661,
+        4692,
+        3443,
+        3447,
+        3464,
+        3522,
+        3485,
+        3484,
+        3533,
+        3569,
+        3580,
+        3603,
+        3577,
+        3588,
+        3612,
+        3668,
+        3668
+      ]
+    },
+    "major": {
+      "count": 14,
+      "totalMs": 64.69,
+      "maxMs": 10.64,
+      "types": {
+        "finalize incremental marking via task": 13,
+        "sampling profiler": 1
+      },
+      "heapAfterKB": [
+        3324,
+        3313,
+        3325,
+        3360,
+        3371,
+        3383,
+        3400,
+        3468,
+        3466,
+        3475,
+        3502,
+        3516,
+        3536,
+        3518
+      ]
+    }
+  },
+  "longFrames": {
+    "count": 8,
+    "withMajorGC": 2,
+    "withMinorGC": 0,
+    "busiestEvents": [
+      [
+        "FireAnimationFrame",
+        3
+      ],
+      [
+        "v8.callFunction",
+        3
+      ],
+      [
+        "FunctionCall",
+        3
+      ],
+      [
+        "MajorGC",
+        2
+      ],
+      [
+        "V8.GC_MARK_COMPACTOR",
+        2
+      ],
+      [
+        "CpuProfiler::StartProfiling",
+        1
+      ],
+      [
+        "V8.GCFinalizeMC",
+        1
+      ],
+      [
+        "TimerFire",
+        1
+      ]
+    ]
+  },
+  "heapKB": {
+    "min": 3444,
+    "max": 6073,
+    "series": [
+      4655,
+      4988,
+      4301,
+      4961,
+      5646,
+      4851,
+      5534,
+      4393,
+      4712,
+      4981,
+      5336,
+      5739,
+      4543,
+      4900,
+      5281,
+      5660,
+      4512,
+      5004,
+      5481,
+      5990,
+      4916,
+      5436,
+      5862,
+      4737,
+      5208,
+      5650,
+      6073,
+      4877,
+      5308,
+      5742,
+      4697,
+      5294,
+      5818,
+      4760,
+      3509,
+      4001,
+      4449,
+      4870,
+      3672,
+      3444,
+      3830,
+      4261,
+      4841,
+      3773,
+      4221,
+      4624,
+      3722,
+      4088,
+      4445,
+      4846,
+      3630,
+      4026,
+      4439,
+      4859,
+      3602,
+      4098,
+      4535,
+      4934,
+      3905,
+      4283,
+      4696,
+      3730,
+      4146,
+      4570,
+      4965,
+      3763,
+      3598,
+      3977,
+      4313,
+      4648,
+      4928,
+      3662,
+      3983,
+      4290,
+      4627,
+      5080,
+      3849,
+      4238,
+      4603,
+      5013,
+      3881,
+      3835,
+      4253,
+      4628,
+      5003,
+      3764,
+      4107,
+      4451,
+      4787,
+      5118,
+      3682,
+      4182,
+      4545,
+      4893,
+      3665,
+      3986,
+      4347,
+      3846,
+      4188,
+      4509,
+      4810,
+      5117,
+      3847,
+      4228,
+      4592,
+      4957,
+      3780,
+      4370,
+      4804,
+      3639,
+      4069,
+      4496,
+      4929,
+      3746,
+      4174,
+      4633,
+      5046,
+      3907,
+      3880,
+      4234,
+      4583,
+      4947,
+      3713
+    ]
+  },
+  "spans": {
+    "simulate": {
+      "n": 1858,
+      "p50": 0.19,
+      "p95": 0.86,
+      "p99": 2.64,
+      "max": 5
+    },
+    "render": {
+      "n": 1858,
+      "p50": 0.5,
+      "p95": 1.27,
+      "p99": 3.19,
+      "max": 5.85
+    },
+    "decode": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "decodePost": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "decodeReceive": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "reconcile": {
+      "n": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    }
+  },
+  "cpu": {
+    "totalMs": 30871.23,
+    "top": [
+      {
+        "fn": "mark",
+        "ms": 471.99,
+        "pct": 1.53
+      },
+      {
+        "fn": "(garbage collector)",
+        "ms": 176.32,
+        "pct": 0.57
+      },
+      {
+        "fn": "drawImage",
+        "ms": 166.08,
+        "pct": 0.54
+      },
+      {
+        "fn": "requestAnimationFrame",
+        "ms": 123.8,
+        "pct": 0.4
+      },
+      {
+        "fn": "save",
+        "ms": 110.93,
+        "pct": 0.36
+      },
+      {
+        "fn": "fillText",
+        "ms": 106.35,
+        "pct": 0.34
+      },
+      {
+        "fn": "(anonymous) index-DqkkSBNB.js:189",
+        "ms": 74.35,
+        "pct": 0.24
+      },
+      {
+        "fn": "step index-DqkkSBNB.js:1181",
+        "ms": 55.19,
+        "pct": 0.18
+      },
+      {
+        "fn": "(anonymous) index-DqkkSBNB.js:7542",
+        "ms": 48.89,
+        "pct": 0.16
+      },
+      {
+        "fn": "simulate index-DqkkSBNB.js:11055",
+        "ms": 47.53,
+        "pct": 0.15
+      },
+      {
+        "fn": "botControls index-DqkkSBNB.js:181",
+        "ms": 44.35,
+        "pct": 0.14
+      },
+      {
+        "fn": "(anonymous) index-DqkkSBNB.js:1222",
+        "ms": 34.37,
+        "pct": 0.11
+      }
+    ]
+  },
+  "allocations": {
+    "sampledMB": 48.43,
+    "top": [
+      {
+        "fn": "(anonymous) index-DqkkSBNB.js:189",
+        "kb": 4226,
+        "pct": 8.52
+      },
+      {
+        "fn": "next",
+        "kb": 3922,
+        "pct": 7.91
+      },
+      {
+        "fn": "drawEntity index-DqkkSBNB.js:10245",
+        "kb": 3910,
+        "pct": 7.88
+      },
+      {
+        "fn": "drawExplosion index-DqkkSBNB.js:10218",
+        "kb": 3666,
+        "pct": 7.39
+      },
+      {
+        "fn": "integrate index-DqkkSBNB.js:643",
+        "kb": 3122,
+        "pct": 6.29
+      },
+      {
+        "fn": "hypot",
+        "kb": 2401,
+        "pct": 4.84
+      },
+      {
+        "fn": "drawAsteroid index-DqkkSBNB.js:10162",
+        "kb": 2194,
+        "pct": 4.42
+      },
+      {
+        "fn": "botControls index-DqkkSBNB.js:181",
+        "kb": 2082,
+        "pct": 4.2
+      },
+      {
+        "fn": "update index-DqkkSBNB.js:293",
+        "kb": 2018,
+        "pct": 4.07
+      },
+      {
+        "fn": "wrapPosition index-DqkkSBNB.js:139",
+        "kb": 1922,
+        "pct": 3.88
+      },
+      {
+        "fn": "torusDelta index-DqkkSBNB.js:151",
+        "kb": 1762,
+        "pct": 3.55
+      },
+      {
+        "fn": "update index-DqkkSBNB.js:602",
+        "kb": 1202,
+        "pct": 2.42
+      }
+    ]
+  },
+  "entities": 31,
+  "serverMatches": [],
+  "serverHealth": {
+    "status": "ok",
+    "uptimeS": 37,
+    "rooms": 4,
+    "players": 0,
+    "connections": 0,
+    "droppedMessages": 0,
+    "memory": {
+      "rss": 103432192,
+      "heapUsed": 16743152,
+      "external": 10139699
+    },
+    "eventLoopDelayMs": {
+      "p50": 0.11,
+      "p99": 3.51,
+      "max": 95.97
+    },
+    "eventLoopUtilization": 0.003
+  },
+  "errors": []
+}

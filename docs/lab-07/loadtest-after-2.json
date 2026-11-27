@@ -1,0 +1,103 @@
+{
+  "date": "2026-11-27T21:48:35.025Z",
+  "node": "v22.23.5",
+  "cpus": 2,
+  "steps": [
+    {
+      "players": 8,
+      "rooms": 1,
+      "tickP50Ms": 0.45,
+      "tickP99Ms": 3.26,
+      "timerLateP99Ms": 1.53,
+      "eventLoopUtilization": 0.038,
+      "budgetUsedMsPerTick": 1.3,
+      "rssMB": 117,
+      "overruns": 1,
+      "kbPerSecDown": 223
+    },
+    {
+      "players": 32,
+      "rooms": 4,
+      "tickP50Ms": 0.24,
+      "tickP99Ms": 2.04,
+      "timerLateP99Ms": 1.6,
+      "eventLoopUtilization": 0.063,
+      "budgetUsedMsPerTick": 2.1,
+      "rssMB": 119,
+      "overruns": 1,
+      "kbPerSecDown": 868
+    },
+    {
+      "players": 64,
+      "rooms": 8,
+      "tickP50Ms": 0.22,
+      "tickP99Ms": 2.27,
+      "timerLateP99Ms": 1.99,
+      "eventLoopUtilization": 0.109,
+      "budgetUsedMsPerTick": 3.6,
+      "rssMB": 121,
+      "overruns": 2,
+      "kbPerSecDown": 1735
+    },
+    {
+      "players": 128,
+      "rooms": 16,
+      "tickP50Ms": 0.21,
+      "tickP99Ms": 2.15,
+      "timerLateP99Ms": 3.3,
+      "eventLoopUtilization": 0.189,
+      "budgetUsedMsPerTick": 6.3,
+      "rssMB": 136,
+      "overruns": 3,
+      "kbPerSecDown": 3408
+    },
+    {
+      "players": 256,
+      "rooms": 32,
+      "tickP50Ms": 0.19,
+      "tickP99Ms": 2.46,
+      "timerLateP99Ms": 8.48,
+      "eventLoopUtilization": 0.321,
+      "budgetUsedMsPerTick": 10.7,
+      "rssMB": 144,
+      "overruns": 4,
+      "kbPerSecDown": 6806
+    },
+    {
+      "players": 384,
+      "rooms": 48,
+      "tickP50Ms": 0.18,
+      "tickP99Ms": 2.3,
+      "timerLateP99Ms": 15.44,
+      "eventLoopUtilization": 0.447,
+      "budgetUsedMsPerTick": 14.9,
+      "rssMB": 151,
+      "overruns": 6,
+      "kbPerSecDown": 10219
+    },
+    {
+      "players": 512,
+      "rooms": 64,
+      "tickP50Ms": 0.17,
+      "tickP99Ms": 2.31,
+      "timerLateP99Ms": 26.91,
+      "eventLoopUtilization": 0.59,
+      "budgetUsedMsPerTick": 19.7,
+      "rssMB": 157,
+      "overruns": 10,
+      "kbPerSecDown": 13579
+    },
+    {
+      "players": 768,
+      "rooms": 96,
+      "tickP50Ms": 0.18,
+      "tickP99Ms": 3.06,
+      "timerLateP99Ms": 59.34,
+      "eventLoopUtilization": 0.862,
+      "budgetUsedMsPerTick": 28.7,
+      "rssMB": 169,
+      "overruns": 12,
+      "kbPerSecDown": 20862
+    }
+  ]
+}
