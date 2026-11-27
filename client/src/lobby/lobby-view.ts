@@ -14,7 +14,16 @@ export function mountLobbyView(
   {
     arenas,
     defaultName = "Pilot",
-  }: { arenas?: ReadonlyMap<string, ArenaDef>; defaultName?: string } = {},
+    notice = null,
+    footer = "",
+  }: {
+    arenas?: ReadonlyMap<string, ArenaDef>;
+    defaultName?: string;
+    /** Why the player is here (Lab 8: "the server is restarting"); stays until they join. */
+    notice?: string | null;
+    /** A small line at the bottom (the build stamp). */
+    footer?: string;
+  } = {},
 ): { destroy(): void } {
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -30,6 +39,7 @@ export function mountLobbyView(
     <section class="panel lobby" aria-label="Lobby">
       <h1>dogfight</h1>
       <label class="name">Pilot name <input maxlength="16" autocomplete="nickname"></label>
+      <p class="notice" role="alert" hidden></p>
       <h2>Rooms</h2>
       <ul class="rooms" role="listbox" aria-label="Rooms"></ul>
       <form class="create">
@@ -43,11 +53,18 @@ export function mountLobbyView(
         <button class="join" type="button" disabled>Join</button>
       </div>
       <p class="hint">Space fire · arrows fly · M mute · Esc back to lobby</p>
+      <p class="build"></p>
     </section>`;
   root.hidden = false;
   const input = el(root, "input", HTMLInputElement);
   const list = el(root, ".rooms", HTMLUListElement);
   const status = el(root, ".status", HTMLParagraphElement);
+  const noticeLine = el(root, ".notice", HTMLParagraphElement);
+  if (notice) {
+    noticeLine.textContent = `⚠ ${notice}`; // textContent: a close reason comes from the network
+    noticeLine.hidden = false;
+  }
+  el(root, ".build", HTMLParagraphElement).textContent = footer;
   const joinButton = el(root, ".join", HTMLButtonElement);
   input.value = savedName;
   const form = el(root, ".create", HTMLFormElement);

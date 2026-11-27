@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0b1020" />
+    <meta name="description" content="A real-time multiplayer arena in the browser: spaceships, up to eight players per room." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>dogfight</title>
     <style>
@@ -72,6 +76,16 @@
         border: 1px solid rgba(127, 179, 255, 0.4);
         border-radius: 6px;
         padding: 6px 8px;
+      }
+      .lobby .notice {
+        margin: 0 0 10px;
+        color: #ffd166;
+      }
+      .lobby .build {
+        margin: 10px 0 0;
+        font-size: 11px;
+        color: #5d6b88;
+        text-align: right;
       }
       .rooms {
         list-style: none;

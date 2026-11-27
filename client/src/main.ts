@@ -1,4 +1,7 @@
+// first: configures zod before any schema in shared/ is built (see the file)
+import "./setup.ts";
 import { asPlayerId, type PlayerId, type Slot } from "@dogfight/shared/ids.ts";
+import { CLOSE } from "@dogfight/shared/protocol/constants.ts";
 import type { RoomInfo } from "@dogfight/shared/protocol/protocol.ts";
 import type { ArenaDef } from "@dogfight/shared/sim/arenas.ts";
 import { botControls } from "@dogfight/shared/sim/bot.ts";
@@ -9,6 +12,7 @@ import type { World } from "@dogfight/shared/sim/world.ts";
 import { type AssetStore, loadGameAssets } from "./assets/assets.ts";
 import { errorName, LoadError, messageOf } from "./assets/loader.ts";
 import { attachSound, createSoundSystem } from "./audio/sound.ts";
+import { BUILD } from "./build.ts";
 import { busyWait, createProbe, readFlags } from "./dev/experiments.ts";
 import { makeUrlTransform } from "./dev/faults.ts";
 import { enableMarks, span } from "./dev/marks.ts";
@@ -86,6 +90,8 @@ interface App {
   matchStartedAt: number;
   notice: string;
   boots: number;
+  /** Lab 8: the server's build, from /health (null until it answered). */
+  server: { version: string; commit: string } | null;
 }
 
 /** Screens: loading → lobby → playing (Esc → lobby). Errors on loading show a Retry button. */
@@ -106,7 +112,25 @@ const app: App = {
   matchStartedAt: 0,
   notice: "",
   boots: 0,
+  server: null,
 };
+
+/** Lab 8: the server's version stamp, for the HUD. Best effort: the game works without it. */
+async function fetchServerBuild(): Promise<void> {
+  try {
+    const res = await fetch("/health", { cache: "no-store" });
+    if (!res.ok) return;
+    const body: unknown = await res.json();
+    if (body && typeof body === "object" && "version" in body && "commit" in body) {
+      app.server = { version: String(body.version), commit: String(body.commit) };
+    }
+  } catch {
+    // offline, or the dev server without the Node server: no stamp
+  }
+}
+
+/** After this many failed reconnects in a row the player is taken back to the lobby (Lab 8). */
+const MAX_REJOIN_ATTEMPTS = 3;
 
 // ------------------------------------------------------------------ loading
 function describe(err: unknown): string {
@@ -202,11 +226,15 @@ function showRetry(): void {
 }
 
 // ------------------------------------------------------------------ lobby and match
-function showLobby(): Lobby {
+function showLobby(notice: string | null = null): Lobby {
   app.screen = "lobby";
   const query = flags.lobbyFault ? `?fault=${flags.lobbyFault}` : "";
   const lobby = new Lobby({ url: `/api/rooms${query}`, intervalMs: 3000, timeoutMs: 2500 });
-  const lobbyView = mountLobbyView(overlay, lobby, { arenas: app.assets?.arenas });
+  const lobbyView = mountLobbyView(overlay, lobby, {
+    arenas: app.assets?.arenas,
+    notice,
+    footer: `${BUILD.version} · ${BUILD.commit}`,
+  });
   app.lobby = lobby;
   lobby.on(
     "join",
@@ -254,6 +282,27 @@ function connectToRoom(
   const connection = new Connection(socketUrl());
   connection.on("open", () => connection.send({ type: "join", room: room.id, name }), { signal });
   connection.on("fatal", (e) => leaveMatch(`Server refused: ${e.reason || e.code}`), { signal });
+  // Lab 8: a deploy or a restart. The server says so ("shutdown", then close 1001) and the player
+  // goes back to the lobby, which keeps polling and shows the rooms again once the new server is up.
+  // A server that just died (no message, close 1006) gets a few quick reconnects first: a blip of
+  // the network should not end the match.
+  const restarting = "The server is restarting. The rooms will be back in a few seconds.";
+  connection.on("shutdown", () => leaveMatch(restarting), { signal });
+  connection.on(
+    "close",
+    (e) => {
+      if (e.code === CLOSE.GOING_AWAY) leaveMatch(restarting);
+    },
+    { signal },
+  );
+  connection.on(
+    "retry",
+    ({ attempt }) => {
+      if (attempt > MAX_REJOIN_ATTEMPTS)
+        leaveMatch("Lost the connection to the server. The rooms will be back when it is.");
+    },
+    { signal },
+  );
   signal.addEventListener("abort", () => {
     connection.send({ type: "leave" });
     connection.close();
@@ -346,8 +395,7 @@ function leaveMatch(reason: string | null = null): void {
   app.hud = null;
   app.chat = null;
   app.connection = null;
-  const lobby = showLobby();
-  if (reason) lobby.emit("error", new Error(reason));
+  showLobby(reason);
 }
 
 // UI keys (not game controls): Esc cancels loading / leaves the match, M mutes. Any key or click
@@ -469,6 +517,7 @@ function renderFrame(alpha: number): void {
           ? `entities  ${world.size}  (server room: ${app.room?.name ?? "?"})`
           : `entities  ${world.size}  (pairs ${app.local?.stats.pairs ?? 0})`,
         `sound     ${sound.muted ? "muted" : sound.state}`,
+        `build     ${BUILD.version} · ${BUILD.commit}${app.server ? `  (server ${app.server.version} · ${app.server.commit})` : ""}`,
       ];
       if (paused) extra.push("PAUSED (P)");
       if (flags.jankMs) extra.push(`jank      ${flags.jankMs} ms every ${flags.jankEvery} frames`);
@@ -520,3 +569,14 @@ if (probe) {
 }
 
 void boot();
+void fetchServerBuild();
+
+// Lab 8: installable (PWA). The service worker only caches the static files for a fast second
+// start; the game itself needs the server, so there is no offline mode to pretend.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // not supported here (an http:// origin other than localhost): the game works the same
+    });
+  });
+}

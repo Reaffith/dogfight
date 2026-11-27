@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import { devFaults } from "../server/src/dev-faults.ts";
 
@@ -27,8 +28,25 @@ const proxy: Record<string, string | ProxyOptions> = {
   "/ws": { target: SERVER.replace(/^http/, "ws"), ws: true },
 };
 
+/**
+ * Lab 8: the version stamp. In the Docker build (no .git inside) GIT_SHA and APP_VERSION come in as
+ * build arguments; on a laptop it is whatever commit is checked out.
+ */
+function gitSha(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return "dev";
+  }
+}
+const BUILD = {
+  version: process.env.APP_VERSION || "dev",
+  commit: (process.env.GIT_SHA || gitSha()).slice(0, 7),
+};
+
 export default defineConfig({
   plugins: [devFaultRoutes()],
+  define: { __BUILD__: JSON.stringify(BUILD) },
   server: { proxy },
   preview: { proxy },
 });
