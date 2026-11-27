@@ -1,0 +1,83 @@
+{
+  "shared": {
+    "errors": 494,
+    "byCode": {
+      "TS2339": 252,
+      "TS7006": 175,
+      "TS7031": 30,
+      "TS7053": 9,
+      "TS2345": 7,
+      "TS4114": 6,
+      "TS18047": 6,
+      "TS2322": 2,
+      "TS2304": 2,
+      "TS7034": 1,
+      "TS7005": 1,
+      "TS2349": 1,
+      "TS2353": 1,
+      "TS2367": 1
+    }
+  },
+  "server": {
+    "errors": 337,
+    "byCode": {
+      "TS2339": 140,
+      "TS7006": 136,
+      "TS7053": 16,
+      "TS7031": 16,
+      "TS2345": 5,
+      "TS18046": 4,
+      "TS2554": 4,
+      "TS2322": 4,
+      "TS18047": 4,
+      "TS2551": 3,
+      "TS2353": 1,
+      "TS2794": 1,
+      "TS4114": 1,
+      "TS2532": 1,
+      "TS2739": 1
+    }
+  },
+  "client": {
+    "errors": 709,
+    "byCode": {
+      "TS2339": 298,
+      "TS7006": 287,
+      "TS7031": 27,
+      "TS7005": 15,
+      "TS2345": 15,
+      "TS2322": 13,
+      "TS7053": 11,
+      "TS18047": 11,
+      "TS2353": 7,
+      "TS7034": 7,
+      "TS18046": 5,
+      "TS2531": 4,
+      "TS18048": 3,
+      "TS2488": 2,
+      "TS2794": 1,
+      "TS7017": 1,
+      "TS2769": 1,
+      "TS2532": 1
+    }
+  },
+  "labels": {
+    "TS2339": "property does not exist on type (class fields not declared)",
+    "TS7006": "parameter implicitly any",
+    "TS7031": "binding element implicitly any",
+    "TS7053": "index expression implicitly any",
+    "TS2345": "argument not assignable",
+    "TS18047": "possibly null",
+    "TS18048": "possibly undefined",
+    "TS18046": "of type unknown (catch)",
+    "TS2322": "type not assignable",
+    "TS4114": "missing override",
+    "TS2532": "object possibly undefined",
+    "TS2531": "object possibly null",
+    "TS7005": "variable implicitly any",
+    "TS2554": "wrong number of arguments",
+    "TS2367": "comparison with no overlap",
+    "TS2769": "no overload matches"
+  },
+  "note": "First pass: every .js renamed to .ts and import specifiers changed, nothing else; tsc --noEmit under the strict tsconfig.base.json. Errors in shared/ files are counted once (under shared)."
+}

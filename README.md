@@ -4,7 +4,9 @@ A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
 Theme: spaceships in a wrap-around arena. Since Lab 5 the game is played on the server: two (up to
 eight) browsers join a room, send their inputs, and the Node server runs the one true simulation at
-30 Hz and sends back binary snapshots. Your own ship is predicted and reconciled, everyone else is
+30 Hz and sends back binary snapshots. Since Lab 6 all three packages are TypeScript under `strict`
+(Node runs the server's `.ts` directly, Vite bundles the client), and every message that crosses the
+wire is parsed by a zod schema from `shared/`. Your own ship is predicted and reconciled, everyone else is
 interpolated 100 ms in the past, so it feels instant at 100 ms of round trip. The offline match against
 a bot from Labs 1–3 is still there ("Local" in the lobby).
 
@@ -13,10 +15,11 @@ a bot from Labs 1–3 is still there ("Local" in the lobby).
 ## Run it
 
 ```bash
-nvm use            # Node 22 (see .nvmrc)
+nvm use            # Node 22.18+ (see .nvmrc): runs .ts files natively (type stripping)
 npm install        # all three workspaces (shared/, client/, server/)
 npm run dev        # Node server on :8080 (node --watch) + Vite on http://localhost:5173
                    # (Vite proxies /api, /health and /ws to the server)
+npm run typecheck  # tsc --noEmit in every workspace (Vite and Node strip types, they don't check them)
 
 npm run build && npm start   # production: http://localhost:8080, Node serves client/dist
 ```
@@ -42,13 +45,14 @@ Asteroids with a red outline hunt ships.
 
 | Script                        | What it does                                                       |
 | ----------------------------- | ------------------------------------------------------------------ |
+| `npm run typecheck`           | `tsc --noEmit` at the root and in every workspace (also in CI)     |
 | `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)     |
-| `npm test`                    | `node --test` in all workspaces: 21 shared + 81 client + 70 server |
+| `npm test`                    | `node --test` in all workspaces: 22 shared + 81 client + 70 server |
 | `npm run build` / `npm start` | build the client / start the server (serves the build on :8080)    |
 | `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`         |
 
 The server is configured only through the environment (`server/.env.example` lists every variable with
-its default; `server/src/config.js` validates them all and refuses to start on a bad value):
+its default; `server/src/config.ts` parses them all with a zod schema and refuses to start on a bad value):
 `PORT`, `HOST`, `LOG_DIR`, `STATIC_DIR`, `LOG_LEVEL`, `MAX_ROOMS`, `MAX_PLAYERS`, `MAX_PAYLOAD`,
 `MSG_RATE`, `MSG_BURST`, `INPUT_RATE`, `INPUT_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`, and two switches for
 demonstrations — `DEMO_ENDPOINTS=1` (`/api/slow`, replay modes without backpressure) and `DEV_FAULTS=1`
@@ -66,47 +70,55 @@ integrate).
 ## Layout
 
 ```
-package.json               npm workspaces: shared, client, server
-shared/                    code both runtimes run — no DOM, no node: built-ins (Lab 5)
-  src/sim/                 the deterministic simulation (moved from client/), arenas.js
-  src/protocol/            protocol v1 constants: tick rate, close codes, enums, packed buttons
-  src/codec/               binary.js (the DataView format and its spec), json.js, index.js
-  src/net/                 snapshot.js, prediction.js, interpolate.js, hash.js, scripted.js
-  test/  tools/            codec/prediction/determinism tests; Lab 5 console experiments
-scripts/dev.js             npm run dev: server + Vite side by side, one Ctrl+C stops both
-client/                    the browser game (paths in the Lab 1–3 sections below are relative to client/)
-  index.html               <canvas> + lobby/chat overlays + <script type="module" src="/src/main.js">
-  vite.config.js           proxy /api, /health, /ws → :8080; Lab 3 fault routes in dev/preview
+package.json               npm workspaces: shared, client, server; `typecheck`
+tsconfig.base.json         strict, noUncheckedIndexedAccess, verbatimModuleSyntax, erasableSyntaxOnly
+                           (each workspace has a tsconfig.json that extends it; Lab 6)
+.github/workflows/ci.yml   typecheck → Biome → tests → build, on every push and PR
+shared/                    code both runtimes run — no DOM, no node: built-ins (Lab 5); compiled
+                           without DOM or Node typings, so using either is a type error
+  src/ids.ts               branded EntityId / Tick / Seq / Slot / PlayerId and their guards
+  src/bus.ts               Bus<E>: the typed event bus (World, NetGame, Lobby, Connection)
+  src/sim/                 the deterministic simulation (moved from client/), arenas.ts, events.ts
+  src/protocol/            constants.ts (version, close codes, enums, packed buttons) and
+                           protocol.ts — zod schemas for every message, parseClientMessage/ServerMessage
+  src/codec/               binary.ts (the DataView format and its spec), json.ts, index.ts (Codec)
+  src/net/                 snapshot.ts, prediction.ts, interpolate.ts, hash.ts, scripted.ts
+  test/  tools/            codec/prediction/determinism tests; Lab 5 and Lab 6 experiments
+scripts/dev.ts             npm run dev: server + Vite side by side, one Ctrl+C stops both
+client/                    the browser game (paths in the Lab 1–3 sections below are relative to client/;
+                           since Lab 6 every src file is .ts — the names are the same)
+  index.html               <canvas> + lobby/chat overlays + <script type="module" src="/src/main.ts">
+  vite.config.ts           proxy /api, /health, /ws → :8080; Lab 3 fault routes in dev/preview
   src/
-    main.js                wires everything, starts the loop
-    loop.js                createLoop({ step, simulate, render }) — rAF + clamped accumulator
-    input.js               createInput(target) — closure over key state; readControls()
-    assets/                loader.js (fetchOk, postJson, withRetry, loadAll), assets.js
+    main.ts                wires everything, starts the loop
+    view.ts                WorldView<P> / RenderEntity: what renderer, HUD and sound need (structural)
+    loop.ts                createLoop({ step, simulate, render }) — rAF + clamped accumulator
+    input.ts               createInput(target) — closure over key state; readControls()
+    assets/                loader.ts (fetchOk, postJson, withRetry, loadAll), assets.ts (+ schemas)
     audio/ ui/ render/     Web Audio, HUD + chat view, canvas drawing
-    lobby/                 lobby.js (class Lobby extends EventTarget: list, create, join), lobby-view.js
-    net/                   connection.js (reconnecting WebSocket), net-game.js (prediction,
-                           reconciliation, interpolation; looks like a World to the renderer)
-    render/netgraph.js     the Lab 5 instrument
+    lobby/                 lobby.ts (class Lobby extends Bus<LobbyEvents>: list, create, join), lobby-view.ts
+    net/                   connection.ts (reconnecting WebSocket), net-game.ts (prediction,
+                           reconciliation, interpolation; a WorldView<Slot> to the renderer)
+    render/netgraph.ts     the Lab 5 instrument
     dev/                   URL flags, measurement probe, fault injection
   public/assets/           manifest, sprite sheets + atlases, sounds, arenas
   test/ tools/             node:test suites; browser measurements, asset generator
-server/
+server/                    (Lab 6: `node src/main.ts` — Node 22.18+ strips the types, no build step)
   .env.example             every setting with its default
   src/
-    main.js                process entry: config, SIGINT/SIGTERM → graceful close, exit codes
-    index.js               startServer(): node:http + WebSocketServer on /ws; close()
-    config.js              environment → validated, frozen config
-    http.js                /health, /api/rooms, /api/replays, demo endpoints, then static files
-    static.js              client/dist: MIME types, cache headers, path-traversal guard
-    rooms.js               class Room extends EventEmitter; class RoomManager
-    protocol.js            protocol v0: schemas, validation, close codes
-    ws.js                  connection lifecycle: join timeout, validation, rate limit, heartbeat,
-                           roster/chat broadcast, slow-client policy, the room's match
-    match.js               the authoritative game of one room: 30 Hz, inputs → step → snapshots
-    netsim.js              latency injector: lag, jitter and loss per connection
-    ratelimit.js logger.js dev-faults.js
-    log/matchlog.js        object-mode Transform → NDJSON, pipeline() to disk
-    log/replay.js          async generator over a match log; replay list
+    main.ts                process entry: config, SIGINT/SIGTERM → graceful close, exit codes
+    index.ts               startServer(): node:http + WebSocketServer on /ws; close()
+    config.ts              environment → zod schema → frozen ServerConfig (its type is inferred)
+    http.ts                /health, /api/rooms, /api/replays, demo endpoints, then static files
+    static.ts              client/dist: MIME types, cache headers, path-traversal guard
+    rooms.ts               class Room<P> extends EventEmitter<RoomEvents<P>>; class RoomManager
+    ws.ts                  connection lifecycle: join timeout, parseClientMessage, rate limit,
+                           heartbeat, roster/chat broadcast, slow-client policy, the room's match
+    match.ts               the authoritative game of one room: 30 Hz, inputs → step → snapshots
+    netsim.ts              latency injector: lag, jitter and loss per connection
+    ratelimit.ts logger.ts dev-faults.ts
+    log/matchlog.ts        object-mode Transform → NDJSON, pipeline() to disk
+    log/replay.ts          async generator over a match log; replay list
   test/                    node:test: units, rooms + streams, HTTP, WebSocket, the real process
   tools/                   big-log generator and the Lab 4 measurements
 docs/                      measured results and screenshots per lab
@@ -1105,3 +1117,199 @@ integrate, > 0.1 px with `Math.random()` in it — and interpolation in the past
 - Binary encoding is less about clever tricks than about writing the spec first: once the layout,
   byte order, quantization and version are written down, the encoder and the decoder are boring —
   and the decoder can reject everything else.
+
+---
+
+## Lab 6 — TypeScript: Types for the Protocol, the Simulation, and Both Sides of the Wire
+
+### What I built
+
+**Toolchain.** TypeScript 7.0 (the native compiler) with one `tsconfig.base.json` — `strict`,
+`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitOverride`, `erasableSyntaxOnly`,
+`allowImportingTsExtensions`, `noEmit` — and a `tsconfig.json` per workspace that extends it. There is
+no build step for TypeScript anywhere: Node 22.18+ strips the types and runs `server/src/main.ts`
+directly, Vite strips them for the browser, and **neither checks them** — `npm run typecheck`
+(`tsc --noEmit` at the root and in each workspace, ≈ 2.2 s for all four with the native compiler)
+does, locally and in CI (`.github/workflows/ci.yml`: typecheck → Biome → tests → build on every push
+and PR). `erasableSyntaxOnly` makes the compiler refuse what Node can't strip (`enum`, parameter
+properties, namespaces). `shared/` is compiled with `lib: ["es2024"]` and no `types` at all, so
+touching `document`, `window`, `process` or `Buffer` there is now a type error, not just a failed test.
+
+**First pass, then the real work.** I renamed every `.js` file to `.ts` and changed nothing else, to
+see where the codebase stood: **1 540 errors** (shared 494, server 337, client 709). Most are not bugs
+— a field assigned in a constructor is not a declaration in TypeScript (TS2339), an untyped parameter
+is an implicit `any` (TS7006) — but the 40-odd "possibly null / undefined / unknown" and "not
+assignable" ones are where the findings below came from (`docs/lab-06/tsc-first-pass.json`). Then
+`shared/` first, the server second, the client last.
+
+![tsc errors after renaming .js → .ts, by kind and package](docs/lab-06/tsc-first-pass.png)
+
+**shared/ — M1.** `Vector2` has `readonly x, y` (the "pure methods, no mutation" convention of Lab 2 is
+now checked: `v.x = 1` doesn't compile) and implements a structural `Vec2`. `Entity` is abstract with
+`abstract readonly kind`; each class sets its literal (`readonly kind = "ship"`), so
+`AnyEntity = Ship | Bullet | Asteroid | Pickup | Explosion` is a discriminated union and
+`if (e.kind === "ship")` narrows `e` to `Ship`. Ids, ticks, input sequence numbers, slots and player
+ids are **branded** (`shared/src/ids.ts`). `World extends Bus<GameEvents>` (it was `EventTarget` +
+`CustomEvent`, whose `detail` is `any`). The collision rules are built from two type guards each —
+`rule("bullet hit", isBullet, isTarget, bulletHit)` — so `bulletHit` receives `(Bullet, Ship | Asteroid)`.
+`World.step(dt: number, inputs: ReadonlyMap<PlayerId, StepInput>)`, `mulberry32(seed): Random`.
+
+**The runtime did not change.** The scripted match from Lab 5 hashes to `22f7cef2` (seed 7:
+`ae73299d`) exactly as before the migration; a new test pins both hashes, so any change to the
+simulation's arithmetic — reordered additions, a different default — would fail it.
+
+**protocol.ts — M2: one schema, one type, both directions.** `shared/src/protocol/protocol.ts` has a
+zod schema for every JSON message (client → server: join, chat, leave, ping, netsim, input; server →
+client: welcome, roster, chat, match, players, pong, netsim, snapshot) and the TypeScript types are
+inferred from them (`type Snapshot = Immutable<z.infer<typeof Snapshot>>` — deeply readonly).
+`parseClientMessage(data: unknown)` returns `{ ok: true, msg } | { ok: false, code, reason }`, never
+throws on bad input: a string is a JSON message (envelope → version → type → body, each with its own
+close code: 4000 not JSON, 4005 version, 4001 type, 4002 shape), bytes are a binary INPUT frame. The
+client's `Connection` parses every server message with `parseServerMessage`; one that fails the schema
+is dropped and counted (`invalidMessages`) instead of reaching the game. The hand-written validators
+of Lab 4 (`server/src/protocol.js`) and Lab 5 (`validateInput` in `codec/json.js`) are deleted.
+The binary decoder is the validator of binary frames and got stricter: a slot must be 0–7 or 255, an
+entity id can't be 0, a bullet's `seq16` can't be confused with a full `Seq`, and an INPUT frame whose
+last seq would pass 2³² − 1 is rejected. `Codec = BinaryCodec | JsonCodec`, a union discriminated by
+`name`: inside `if (codec.name === "bin")`, `encodeSnapshot` returns bytes and the server patches the
+ack into them; the JSON codec's decoder _is_ the `Snapshot` schema. Every `switch` on a message type,
+an entity kind or an event type ends in `default: assertNever(x)` — 11 of them.
+
+**Server and client — M3.** `class Room<P extends RoomPlayer> extends EventEmitter<RoomEvents<P>>`
+(Node's generic EventEmitter: `room.emit("leave", player)` without a reason doesn't compile) and
+`RoomManager<P>`; the WebSocket layer's players carry their socket, the room never needs to know. The
+configuration is a zod schema over `process.env` and `ServerConfig` is inferred from it. Every
+`catch (err)` treats `err` as `unknown` (`errorCode(err)`, `messageOf(err)`). On the client, the
+renderer, the HUD and the sound system take a structural `WorldView<P>` (`client/src/view.ts`) that the
+offline `World` and the networked `NetGame` both satisfy without declaring it — the HUD and the sound
+are generic over `P`, how the events name a player (PlayerId offline, Slot in a server room). The room
+list (`GET`/`POST /api/rooms`) and the asset files (manifest, sprite atlases, arenas) are parsed with
+zod too: they come from the network like everything else. DOM lookups are checked with
+`el(root, ".join", HTMLButtonElement)` — `instanceof` narrows, nothing is asserted.
+
+**Casts:** 0 `as` casts in `src/` (the lab allows < 5) and 0 `any`; 10 `as const` (they make a literal
+its own exact type and can't lie), 0 non-null assertions. The places that would have needed a cast got
+a type guard instead — `isEntityId(n): n is EntityId`, `isHold(input): input is Hold`, `el(…, Type)`.
+
+### What TypeScript found
+
+| #   | Where                            | What it was                                                                                                                                                                                                                            | Fix                                                                        |
+| --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | `render/draw` + `ui/hud`         | **A real bug.** Score pop-ups were coloured with `p.player === "bot"`. In a server room `player` is a slot number, never `"bot"` — every player's "+50" was drawn in my colour.                                                        | The HUD is generic over `P` and asks `isMe(player)`; the pop-up has `mine` |
+| 2   | `server/match` `receiveInputs`   | `seq + i` for a frame that starts at 2³² − 1 is past the u32 the wire has; the ack then wrapped (`setUint32` is modulo 2³²) and that client's reconciliation kept replaying inputs the server had long applied. `asSeq()` made me ask. | Both decoders reject such a frame; `isSeq` guards the sum                  |
+| 3   | `Match.welcome`                  | `you: this.#slots.get(id)` is `Slot \| undefined`; for a player not in the match the message went out without `you`.                                                                                                                   | Throws instead                                                             |
+| 4   | `sim/players` `findSafeSpot`     | Returned `null` when `tries` was 0; all three callers dereferenced the result (6 × "possibly null").                                                                                                                                   | Starts from the arena centre                                               |
+| 5   | `sim/ship` `fire`                | `this.world.spawn(...)` with `world: World \| null`: a ship that fired before it was spawned threw a TypeError.                                                                                                                        | Checked                                                                    |
+| 6   | `sim/players` `spawnShipFor`     | `world.players.get(id)` unchecked: spawning for an unknown player failed three lines later with "cannot set properties of undefined".                                                                                                  | A clear error                                                              |
+| 7   | `sim/players` `removePlayer`     | `player.left = true` added a property the object never had (and changed its shape — a Lab 7 topic).                                                                                                                                    | Declared in `PlayerRecord`, set to `false` on creation                     |
+| 8   | `client/net-game`, `sim/game`    | Five fields of `NetGame` (`myHoming`, `lastThrust`, `tickRate`, `seed`, `renderTick`) and `World.arena` appeared wherever they were first assigned.                                                                                    | Declared and initialised                                                   |
+| 9   | `server/ws`                      | `s.room` and `s.player` were two nullables that are always set together; TypeScript can't know that ("`s.player` is possibly null" × 5).                                                                                               | One `seat: { room, player } \| null`                                       |
+| 10  | snapshot `bullet.seq`            | Named like the u32 input `Seq` but only its low 16 bits travel; the client had to remember to mask.                                                                                                                                    | Renamed `seq16`, a plain `number` that can't be passed as a `Seq`          |
+| 11  | `http`, `static`, `ws`           | `new URL(req.url, …)` with `req.url: string \| undefined`; `err.code` on an `unknown` from `catch`.                                                                                                                                    | `req.url ?? "/"`, `errorCode(err)`                                         |
+| 12  | `net/snapshot` `toProtocolEvent` | Had a `default: return null` and callers that skipped `null`: the `never` default showed every event type is handled — the `null` branch was dead code.                                                                                | Exhaustive switch                                                          |
+
+Most of these are not "type errors" in the naive sense: they are a `Map.get` or a nullable field that
+was never checked, an assumption that two fields change together, a number that means two things —
+exactly the things that travel three modules before they explode. The one bug of the course types did
+_not_ catch is the Lab 2 `this` bug (`?thisbug`): a method passed as a value is still a function to
+the compiler.
+
+### Three types, explained
+
+**1. A branded id** (`shared/src/ids.ts`).
+
+```ts
+declare const brand: unique symbol;
+type Brand<T, B extends string> = T & { readonly [brand]: B };
+type EntityId = Brand<number, "EntityId">;
+type Tick = Brand<number, "Tick">;
+function isEntityId(n: number): n is EntityId {
+  return Number.isInteger(n) && n >= 1 && n <= 0xffff;
+}
+```
+
+To JavaScript an `EntityId` is just a number. To the compiler it is "a number that also has a property
+nobody can create": a plain number, or a `Tick`, doesn't have it, so `world.get(tick)` doesn't compile.
+The only way to get one is through `isEntityId` — a _type predicate_: after `if (isEntityId(n))` the
+compiler knows `n` is an `EntityId`. No cast, no runtime cost beyond the range check.
+
+**2. The event table** (`shared/src/sim/events.ts`, `shared/src/bus.ts`).
+
+```ts
+type GameEventData<P = PlayerId> = { fired: At & { playerId: P | null; homing: boolean }; kill: …; … };
+type GameEvents<P> = { [K in keyof GameEventData<P>]: GameEventData<P>[K] & { type: K; time: number } };
+class Bus<E extends Record<string, unknown>> {
+  on<K extends keyof E>(name: K, fn: (payload: E[K]) => void): () => void;
+  emit<K extends keyof E>(name: K, payload: E[K]): void;
+}
+```
+
+One table lists each event's payload. A mapped type walks its keys and adds `type` and `time` to each
+payload. The bus is generic in that table: `K extends keyof E` makes the event name one of the table's
+keys, and `E[K]` is the payload _of that name_ — `world.on("kill", (e) => e.victim)` knows `e` has a
+victim; `world.on("kill", (e) => e.homing)` doesn't compile. `P` is how a player is named: the HUD is
+written once for `WorldView<P>` and works with player ids offline and slots online.
+
+**3. Events from the messages** (`client/src/net/connection.ts`).
+
+```ts
+type ServerMessage = z.infer<typeof ServerMessage>;      // a union: { type: "welcome"; … } | { type: "match"; … } | …
+type ConnectionEvents = { [M in ServerMessage as M["type"]]: M } & { open: undefined; close: CloseInfo; … };
+```
+
+The schema in `protocol.ts` produces the union of all server messages. The mapped type turns that union
+into a table keyed by each message's `type` (`as M["type"]` renames the key), so the connection can
+emit every message under its own name and `connection.on("match", (m) => m.seed)` is typed — from the
+same zod schema that validated the message at runtime. Adding a message to the schema adds an event,
+with the right payload, with no other edit.
+
+### Framework: not this time
+
+The lobby and the chat panel are about 250 lines of DOM code, and since this lab they are fed by typed
+buses (`Lobby extends Bus<LobbyEvents>`, `Connection extends Bus<ConnectionEvents>`) — the typing a
+framework would have given the UI is already there. What a framework would add: components and
+re-rendering for two small panels that change a few times a minute, a JSX or `.svelte` build step and
+its tooling, and runtime weight — and the bundle has already grown from 70 KB to 171 KB (26 → 55 KB
+gzip) this lab, all of it zod (`docs/lab-06/bundle.json`). If that becomes a problem, the next step is
+`zod/mini` (tree-shakeable), not a UI framework. The canvas, the loop and the netgraph stay vanilla in
+any case.
+
+### Console experiments
+
+`node shared/tools/lab6-experiments.ts` compiles each file in `shared/tools/lab6/` with
+`tsc --strict` and runs the last two with plain `node` (results in `docs/lab-06/experiments.json`):
+
+- **Structural typing:** `const q: { x: number } = p` (p has x and y) compiles; `{ x; z }` doesn't
+  ("Property 'z' is missing"); `const s: { x: number } = { x: 1, y: 2 }` doesn't either — "Object literal
+  may only specify known properties": the excess-property check applies only to a _fresh_ literal,
+  where an extra field is almost certainly a typo.
+- **`Map.get` under strict:** `string | undefined` is not a `string`. Fixes ranked: an `if` (honest),
+  `?? ""` (a default — fine when a default makes sense), `!` (tells the compiler something it can't check).
+- **Exhaustiveness:** adding `{ type: "chat"; text: string }` to the union →
+  `Type '{ type: "chat"; text: string; }' is not assignable to type 'never'` at the `default`.
+- **`unknown`:** `raw.type` on `JSON.parse(...)` kept as `unknown` → "'raw' is of type 'unknown'";
+  after `schema.safeParse`, `parsed.data.type` is the literal `"join"`.
+- **`enum` on Node 22:** `node 5-enum.ts` → `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX: TypeScript enum is not
+  supported in strip-only mode` (tsc itself is fine with it). The `as const` object + union version
+  runs and prints `ship`.
+
+### Tests
+
+`npm test`: 173 tests (22 shared + 81 client + 70 server), still `node --test` and still JavaScript
+(Lab 7 moves them to Vitest and TypeScript); they import the `.ts` modules through Node's type
+stripping. New or changed: the Lab 5 hash pinned (`22f7cef2`), JSON inputs through the zod schema,
+including the seq overflow; the nested `exploded` union round-trips; the connection drops messages that
+fail the schema and counts them; the HUD colours pop-ups by `isMe`; the test entities that used
+`new Entity({ kind })` are a small subclass now that `Entity` is abstract.
+
+### What I learned
+
+- Types are a design tool before they are a checker: the hardest types to write (`s.room` + `s.player`,
+  a world that names players two ways) pointed at code whose shape was wrong.
+- `unknown` at the boundary and a schema to leave it is a discipline TypeScript can enforce but not
+  supply — it erases every type before the code runs; zod is what still exists at runtime.
+- The most useful errors were the dull ones — `possibly undefined` — and the most useful types the
+  small ones: a brand that stops a tick from being used as an id, and a `never` that turns "add a message
+  type" into a compile error at every switch that has to handle it.
+- With the native compiler and Node's type stripping, TypeScript costs ~2 s of checking and no build
+  step; the real cost was the 100 KB of zod in the bundle.

@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (tsc --noEmit in every workspace)
+        run: npm run typecheck
+      - name: Lint and format (Biome)
+        run: npm run check
+      - name: Tests
+        run: npm test
+      - name: Build the client
+        run: npm run build

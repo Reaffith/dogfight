@@ -1,0 +1,6 @@
+{
+  "note": "vite build of client/ (vite 8.3.8); Lab 5 = tag lab-05, Lab 6 = this commit",
+  "lab05": { "modules": 45, "js": "70.45 kB", "gzip": "26.10 kB" },
+  "lab06": { "modules": 146, "js": "171.28 kB", "gzip": "54.98 kB" },
+  "difference": "zod 4 (the full API): the client parses every server message, the asset JSON and the room list with the schemas from shared/"
+}

@@ -1,0 +1,31 @@
+{
+  "1-excess": [
+    "line 4: error TS2741: Property 'z' is missing in type '{ x: number; y: number; }' but required in type '{ x: number; z: number; }'.",
+    "line 5: error TS2353: Object literal may only specify known properties, and 'y' does not exist in type '{ x: number; }'."
+  ],
+  "2-mapget": [
+    "line 3: error TS2322: Type 'string | undefined' is not assignable to type 'string'."
+  ],
+  "3-never": [
+    "line 17: error TS2322: Type '{ type: \"chat\"; text: string; }' is not assignable to type 'never'."
+  ],
+  "4-unknown": [
+    "line 5: error TS18046: 'raw' is of type 'unknown'.",
+    "line 11: error TS2322: Type '\"join\"' is not assignable to type '\"leave\"'."
+  ],
+  "5-enum": {
+    "tsc": [],
+    "node": {
+      "code": 1,
+      "out": "SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript enum is not supported in strip-only mode"
+    }
+  },
+  "5-union": {
+    "tsc": [],
+    "node": {
+      "code": 0,
+      "out": "ship"
+    }
+  },
+  "node": "v22.23.5"
+}
