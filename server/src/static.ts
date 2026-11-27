@@ -5,12 +5,30 @@ import { extname, join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { errorCode } from "./log/replay.ts";
 
+/**
+ * Lab 8: the page may talk to its own origin only — fetch, the WebSocket ('self' covers wss:// to the
+ * same host), workers — and may not be framed by another site. Inline styles stay (index.html has a
+ * <style> block); there are no inline scripts.
+ */
+const CSP = [
+  "default-src 'self'",
+  "connect-src 'self'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
 const MIME: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
   ".ndjson": "application/x-ndjson",
   ".map": "application/json",
   ".svg": "image/svg+xml",
@@ -79,7 +97,9 @@ export async function serveStatic(
   }
   const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
   const immutable = /[\\/]assets[\\/]index-[\w-]+\.(js|css)$/.test(file);
+  const html = type.startsWith("text/html");
   res.writeHead(200, {
+    ...(html ? { "content-security-policy": CSP, "referrer-policy": "no-referrer" } : {}),
     "content-type": type,
     "content-length": info.size,
     "cache-control": type.startsWith("text/html")

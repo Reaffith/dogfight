@@ -1,15 +1,15 @@
-import type { Writable } from "node:stream";
+import { pino } from "pino";
 import type { LogLevel } from "./config.ts";
 
-/** Structured log lines (one JSON object per line) to a writable stream — stdout by default. */
-const LEVELS: Readonly<Record<LogLevel, number>> = {
-  debug: 10,
-  info: 20,
-  warn: 30,
-  error: 40,
-  silent: 100,
-};
-
+/**
+ * Structured logs: one JSON object per line on stdout (Lab 8: pino). The platform collects stdout;
+ * the server never writes its logs to files of its own (the match logs are data, not logs).
+ *
+ * The call shape stays the one the code has used since Lab 4 — `log.info("room.created", { roomId })`
+ * — an event name and fields, never prose with values glued in. Every line has `level`, `time`
+ * (ISO), `msg` and the fields; errors go under `err` with their stack. Fields that could carry a
+ * secret are redacted before the line is written, wherever they appear.
+ */
 export type LogFields = Readonly<Record<string, unknown>>;
 type LogFn = (msg: string, fields?: LogFields) => void;
 
@@ -18,43 +18,85 @@ export interface Logger {
   readonly info: LogFn;
   readonly warn: LogFn;
   readonly error: LogFn;
+  /** Unrecoverable: the process is about to exit. */
+  readonly fatal: LogFn;
   child(fields: LogFields): Logger;
+  /** Writes out whatever is buffered (before process.exit). */
+  flush(): Promise<void>;
 }
 
-/** An Error as plain data (JSON.stringify of an Error is "{}"); anything else as it is. */
+/** Keys that never reach a log line, at any depth pino can address. */
+export const REDACT = [
+  "password",
+  "token",
+  "secret",
+  "apiKey",
+  "authorization",
+  "cookie",
+  "*.password",
+  "*.token",
+  "*.secret",
+  "*.apiKey",
+  "*.authorization",
+  "*.cookie",
+  "headers.authorization",
+  "headers.cookie",
+  "req.headers.authorization",
+  "req.headers.cookie",
+];
+
+/** An Error as plain data with its stack (JSON.stringify of an Error is "{}"); anything else as it is. */
 export function serializeError(err: unknown): unknown {
-  return err instanceof Error ? { name: err.name, message: err.message } : err;
+  return err instanceof Error ? pino.stdSerializers.err(err) : err;
+}
+
+interface Destination {
+  write(line: string): unknown;
+}
+
+function wrap(p: pino.Logger): Logger {
+  const at =
+    (lvl: "debug" | "info" | "warn" | "error" | "fatal"): LogFn =>
+    (msg, fields) => {
+      if (fields) p[lvl](fields, msg);
+      else p[lvl](msg);
+    };
+  return {
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    fatal: at("fatal"),
+    child: (fields) => wrap(p.child(fields)),
+    flush: () => new Promise<void>((resolve) => p.flush(() => resolve())),
+  };
 }
 
 export function createLogger({
   level = "info",
-  stream = process.stdout,
+  stream,
   base = {},
 }: {
   level?: LogLevel;
-  stream?: Pick<Writable, "write">;
+  /** Where the lines go: stdout (asynchronously, flushed on exit) unless a test passes its own. */
+  stream?: Destination;
   base?: LogFields;
 } = {}): Logger {
-  const min = LEVELS[level];
-  const write = (lvl: Exclude<LogLevel, "silent">, msg: string, fields?: LogFields) => {
-    if (LEVELS[lvl] < min) return;
-    const line: Record<string, unknown> = {
-      t: new Date().toISOString(),
-      level: lvl,
-      msg,
-      ...base,
-      ...fields,
-    };
-    if (fields && "err" in fields) line.err = serializeError(fields.err);
-    stream.write(`${JSON.stringify(line)}\n`);
-  };
-  return {
-    debug: (msg, fields) => write("debug", msg, fields),
-    info: (msg, fields) => write("info", msg, fields),
-    warn: (msg, fields) => write("warn", msg, fields),
-    error: (msg, fields) => write("error", msg, fields),
-    child: (fields) => createLogger({ level, stream, base: { ...base, ...fields } }),
-  };
+  const destination = stream ?? pino.destination({ dest: 1, sync: false, minLength: 0 });
+  const p = pino(
+    {
+      level,
+      base: { ...base },
+      timestamp: pino.stdTimeFunctions.isoTime,
+      messageKey: "msg",
+      errorKey: "err",
+      formatters: { level: (label) => ({ level: label }) },
+      serializers: { err: pino.stdSerializers.err },
+      redact: { paths: REDACT, censor: "[redacted]" },
+    },
+    destination,
+  );
+  return wrap(p);
 }
 
-export const silentLogger: Logger = createLogger({ level: "silent" });
+export const silentLogger: Logger = createLogger({ level: "silent", stream: { write: () => {} } });

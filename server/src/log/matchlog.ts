@@ -54,10 +54,10 @@ export function openMatchLog(
   const source = new PassThrough({ objectMode: true });
   const done = pipeline(source, new NdjsonEncoder(), createWriteStream(file)).catch(
     (err: unknown) => {
-      log?.error("match log failed", { file, err });
+      log?.error("matchlog.failed", { file, err });
     },
   );
-  log?.info("match log opened", { file });
+  log?.info("matchlog.opened", { file });
   let closed = false;
   return {
     file,
@@ -69,7 +69,7 @@ export function openMatchLog(
       closed = true;
       source.end();
       await done;
-      log?.info("match log closed", { file });
+      log?.info("matchlog.closed", { file });
     },
   };
 }

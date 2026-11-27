@@ -73,7 +73,7 @@ describe("RoomManager", () => {
 
     const room = rooms.create({ name: "Friday Night!", arena: "belt", maxPlayers: 99 });
     assert.equal(room.id, "friday-night-5");
-    assert.equal(room.maxPlayers, 8, "capped at the server's MAX_PLAYERS");
+    assert.equal(room.maxPlayers, 8, "capped at the server's MAX_PLAYERS_PER_ROOM");
     room.join(player("a"));
     room.leave("a");
     assert.equal(rooms.get(room.id), undefined);

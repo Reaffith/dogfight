@@ -310,6 +310,16 @@ export const ServerMessage = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("players"), players: z.array(SlotRef) }),
   z.strictObject({ type: z.literal("pong"), t: z.number(), tick: tickSchema }),
+  /**
+   * Lab 8: the server is going away (a deploy, a restart): sent to every socket right before the
+   * close frame with code 1001. The client goes back to the lobby instead of reconnecting into a
+   * room that will not exist in a moment; `retryInMs` is a hint for when to look again.
+   */
+  z.strictObject({
+    type: z.literal("shutdown"),
+    reason: z.string().max(200),
+    retryInMs: z.number().int().min(0).max(600_000),
+  }),
   z.strictObject({
     type: z.literal("netsim"),
     lag: z.number().min(0),

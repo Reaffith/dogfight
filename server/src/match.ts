@@ -106,6 +106,8 @@ export interface MatchOptions {
   seed?: number;
   tickRate?: number;
   onEvent?: ((type: "kill" | "pickup", event: ProtocolEvent) => void) | null;
+  /** Lab 8: every tick's duration in ms (the /metrics histogram). */
+  onTick?: ((ms: number) => void) | null;
 }
 
 export class Match {
@@ -134,6 +136,7 @@ export class Match {
   readonly interval: number;
   readonly dt: number;
   readonly onEvent: MatchOptions["onEvent"];
+  readonly onTick: MatchOptions["onTick"];
   tick: Tick = asTick(0);
   running = false;
   readonly counters = {
@@ -153,6 +156,7 @@ export class Match {
     seed,
     tickRate = TICK_RATE,
     onEvent = null,
+    onTick = null,
   }: MatchOptions = {}) {
     this.room = room;
     this.arena = arena;
@@ -161,6 +165,7 @@ export class Match {
     this.interval = 1000 / tickRate;
     this.dt = 1 / tickRate;
     this.onEvent = onEvent;
+    this.onTick = onTick;
     this.#world = createArena({ seed: this.seed, arena });
   }
 
@@ -367,7 +372,9 @@ export class Match {
       this.#recentEvents.shift();
 
     this.#broadcast();
-    push(this.#samples.tickMs, performance.now() - t0);
+    const ms = performance.now() - t0;
+    push(this.#samples.tickMs, ms);
+    this.onTick?.(ms);
   }
 
   /** One input for one ship outside world.step (catching up): motion, weapon, wrap — no collisions. */

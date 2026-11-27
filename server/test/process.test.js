@@ -39,7 +39,7 @@ async function spawnServer(env = {}) {
         return; // not a log line
       }
       lines.push(entry);
-      if (entry.msg === "listening") resolve(new URL(entry.url).port);
+      if (entry.msg === "server.listening") resolve(new URL(entry.url).port);
     });
     exited.then(({ code }) => reject(new Error(`exited with ${code}: ${stderr}`)));
   });
@@ -58,7 +58,7 @@ async function spawnServer(env = {}) {
 const signals = process.platform === "win32" ? "POSIX signals are emulated on Windows" : false;
 
 describe("the server process", () => {
-  test("SIGTERM: clients get 1001, match logs are flushed, exit code 0", {
+  test("SIGTERM: clients get `shutdown` and 1001, match logs are flushed, exit code 0, in < 10 s", {
     skip: signals,
   }, async () => {
     const srv = await spawnServer();
@@ -67,15 +67,25 @@ describe("the server process", () => {
     a.send({ type: "chat", text: "last words" });
     await b.next("chat");
 
+    const t0 = performance.now();
     srv.child.kill("SIGTERM");
     const [closeA, closeB, exit] = await Promise.all([a.closed, b.closed, srv.exited]);
+    const ms = performance.now() - t0;
     assert.equal(closeA.code, 1001);
     assert.equal(closeB.code, 1001);
+    assert.equal((await a.next("shutdown")).reason, "the server is restarting");
     assert.deepEqual(exit, { code: 0, signal: null });
+    assert.ok(ms < 10_000, `exited after ${ms.toFixed(0)} ms`);
 
     const msgs = srv.lines.map((l) => l.msg);
-    for (const m of ["shutting down", "match log closed", "server closed", "bye"])
+    for (const m of ["server.shutdown", "matchlog.closed", "server.closed", "server.bye"])
       assert.ok(msgs.includes(m), m);
+    // pino lines: ISO time, level as a word, the room and player on the events that have them
+    const joinedLine = srv.lines.find((l) => l.msg === "player.joined");
+    assert.equal(joinedLine.level, "info");
+    assert.equal(joinedLine.roomId, "classic-1-1");
+    assert.match(joinedLine.playerId, /^[0-9a-f]{8}$/);
+    assert.match(joinedLine.time, /^\d{4}-\d\d-\d\dT/);
     const [file] = readdirSync(srv.tree.logs);
     const events = readFileSync(join(srv.tree.logs, file), "utf8")
       .trim()

@@ -237,7 +237,7 @@ export class RoomManager<P extends RoomPlayer = RoomPlayer> extends EventEmitter
       maxPlayers: Math.min(maxPlayers, this.maxPlayers),
       permanent,
     });
-    room.on("error", (err) => this.log?.error("room error", { room: room.id, err }));
+    room.on("error", (err) => this.log?.error("room.error", { roomId: room.id, err }));
     room.on("event", (event) => this.#logEvent(room, event));
     room.on("empty", () => {
       if (!room.permanent) this.delete(room.id);

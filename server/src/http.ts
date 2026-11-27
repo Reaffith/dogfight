@@ -10,6 +10,7 @@ import { devFaults } from "./dev-faults.ts";
 import { errorCode, listReplays, replayFile } from "./log/replay.ts";
 import type { Logger } from "./logger.ts";
 import type { Match } from "./match.ts";
+import type { Metrics } from "./metrics.ts";
 import { ARENAS, type Room, RoomError, type RoomManager } from "./rooms.ts";
 import { serveStatic } from "./static.ts";
 import type { Player, ServerStats } from "./ws.ts";
@@ -149,12 +150,16 @@ export function createHttpHandler({
   rooms,
   log,
   stats,
+  metrics,
+  ready,
   matchFor,
 }: {
   config: ServerConfig;
   rooms: RoomManager<Player>;
   log: Logger;
   stats: ServerStats;
+  metrics: Metrics;
+  ready: () => boolean;
   matchFor: (room: Room<Player>) => Match;
 }): (req: IncomingMessage, res: Res) => Promise<void> {
   const faults = config.devFaults ? devFaults(config.staticDir) : null;
@@ -172,6 +177,9 @@ export function createHttpHandler({
     const ms = (ns: number) => Math.max(0, Math.round((ns / 1e6 - 10) * 100) / 100);
     const body = {
       status: "ok",
+      version: config.version,
+      commit: config.commit,
+      ready: ready(),
       uptimeS: Math.round((Date.now() - started) / 1000),
       rooms: rooms.size,
       players: rooms.players,
@@ -192,7 +200,24 @@ export function createHttpHandler({
   async function route(req: IncomingMessage, res: Res, url: URL): Promise<void> {
     const { pathname } = url;
     const method = req.method;
+    // Lab 8. Liveness: the process answers (a frozen event loop doesn't — that is the point).
+    // Readiness: it can take players now — 503 while starting or shutting down, so the platform
+    // sends nobody new. Metrics: Prometheus text.
     if (pathname === "/health") return sendJson(res, 200, health(url.searchParams.has("reset")));
+    if (pathname === "/ready") {
+      const ok = ready();
+      return sendJson(res, ok ? 200 : 503, { ready: ok, version: config.version });
+    }
+    if (pathname === "/metrics" && method === "GET") {
+      const body = await metrics.text();
+      res.writeHead(200, {
+        "content-type": metrics.register.contentType,
+        "content-length": Buffer.byteLength(body),
+        "cache-control": "no-store",
+      });
+      res.end(body);
+      return;
+    }
 
     if (pathname === "/api/rooms") {
       if (method === "GET") {
@@ -205,7 +230,7 @@ export function createHttpHandler({
         const spec = validateNewRoom(await readJsonBody(req), config.maxPlayers);
         try {
           const room = rooms.create(spec);
-          log.info("room created", { room: room.id });
+          log.info("room.created", { roomId: room.id, arena: room.arena });
           return sendJson(res, 201, { room: room.info() }, { location: `/api/rooms/${room.id}` });
         } catch (err) {
           if (err instanceof RoomError)
@@ -230,7 +255,7 @@ export function createHttpHandler({
         const match = matchFor(room);
         let added = 0;
         while (added < body.data.count && match.addBot()) added += 1;
-        log.info("bots added", { room: room.id, added });
+        log.info("bots.added", { roomId: room.id, added });
         room.emit("match-roster");
         return sendJson(res, 201, { room: room.id, added, bots: match.bots, players: match.size });
       }
@@ -287,7 +312,7 @@ export function createHttpHandler({
           );
         return;
       }
-      log.error("request failed", { method: req.method, url: req.url, err });
+      log.error("http.error", { method: req.method, path: url.pathname, err });
       if (!res.headersSent) sendJson(res, 500, { error: "internal error" });
       else res.destroy(err instanceof Error ? err : undefined);
     }

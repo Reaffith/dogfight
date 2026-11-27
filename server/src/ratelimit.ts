@@ -30,4 +30,9 @@ export class TokenBucket {
   get tokens(): number {
     return this.#tokens;
   }
+
+  /** Refilled to the brim by now (nothing taken lately): safe to forget. */
+  get full(): boolean {
+    return this.#tokens + ((this.now() - this.#last) / 1000) * this.rate >= this.burst;
+  }
 }
