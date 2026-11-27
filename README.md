@@ -2,21 +2,124 @@
 
 [![CI](https://github.com/Reaffith/dogfight/actions/workflows/ci.yml/badge.svg)](https://github.com/Reaffith/dogfight/actions/workflows/ci.yml)
 
-A real-time multiplayer arena for the browser, built lab by lab in the
-[JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
-Theme: spaceships in a wrap-around arena. Since Lab 5 the game is played on the server: two (up to
-eight) browsers join a room, send their inputs, and the Node server runs the one true simulation at
-30 Hz and sends back binary snapshots. Since Lab 6 all three packages are TypeScript under `strict`
-(Node runs the server's `.ts` directly, Vite bundles the client), and every message that crosses the
-wire is parsed by a zod schema from `shared/`. Your own ship is predicted and reconciled, everyone else is
-interpolated 100 ms in the past, so it feels instant at 100 ms of round trip. The offline match against
-a bot from Labs 1–3 is still there ("Local" in the lobby). Since Lab 7 it is tested (215 Vitest tests,
-13 fast-check properties, a two-browser Playwright scenario, all in CI), the server has bots that play
-through the same input path as people, and the render loop allocates a third of what it did.
+A real-time multiplayer arena for the browser: spaceships in a wrap-around world, up to eight
+players in a room, and a Node server that runs the one true simulation at 30 Hz. Your own ship is
+predicted and reconciled, everyone else is interpolated 100 ms in the past, so it feels instant at
+100 ms of round trip. Built lab by lab in the
+[JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md),
+from a `requestAnimationFrame` loop (Lab 1) to a container with metrics and a tag-triggered deploy (Lab 8).
+
+**▶ Play: <https://dogfight-reaffith.fly.dev>** · install it from the browser's menu (it is a PWA) ·
+live server dashboard: [`/dashboard.html`](https://dogfight-reaffith.fly.dev/dashboard.html) ·
+demo video: _(3–5 min, link to be added)_
+<br>The address is live once the first `v*` tag has gone through the release workflow — see
+[Deploy](#deploy).
 
 ![Two windows in one room at 100 ± 30 ms round trip and 2 % packet loss, netgraph on (Lab 5)](docs/lab-05/dogfight.gif)
 
+## How to play
+
+Pick a pilot name and a room in the lobby, press **Join**; anyone who joins the same room is in the
+same match (8 seats; the server can fill empty seats with bots). Shoot ships and asteroids, collect
+pickups, don't get hit. **Local** in the lobby is the offline match against a bot (no server needed).
+The game needs a keyboard — see the keys under [Run it](#run-it).
+
+## Run it locally in three commands
+
+```bash
+npm install                 # Node 22.18+ (.nvmrc); all three workspaces
+npm run build               # the client, into client/dist
+npm start                   # http://localhost:8080 — the Node server serves the game and the API
+```
+
+Or the production image: `docker compose up --build` (same port).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph B["Browser — client/"]
+    K["keyboard → Controls"] --> P["NetGame: prediction + reconciliation"]
+    I["interpolation, 100 ms behind"] --> R["canvas renderer · HUD · sound"]
+    P --> R
+  end
+  subgraph S["shared/ — runs on both sides"]
+    W["World.step: deterministic simulation, fixed 1/30 s"]
+    C["protocol: zod schemas · binary codec (DataView)"]
+  end
+  subgraph N["Node server — server/"]
+    U["upgrade: Origin check · per-IP limits"] --> WS["ws: rate limits · heartbeat · slow clients"]
+    WS --> RM["RoomManager → Room"] --> M["Match: inputs → step → snapshot, 30 Hz"]
+    H["HTTP: client files · /api · /health · /ready · /metrics"]
+  end
+  K -- "INPUT, binary, 30/s" --> U
+  M -- "snapshot, binary, 30/s · JSON control messages" --> P
+  M --> I
+```
+
+One process holds every room in memory (a room can't be split across processes — see
+[Limitations](#known-limitations)). `shared/` is imported by both sides: the client predicts with
+exactly the code the server runs, which is why a prediction is off by float32 rounding and not by
+pixels.
+
+## The numbers
+
+| What                                                 | Measured                                                                             | Where                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Snapshot, JSON → binary                              | 3 870 → **551 bytes**, 138 → **16 KB/s** per client                                  | [Lab 5](#binary-protocol)                                                    |
+| Input → screen at 100 ms RTT, prediction off → on    | 229 → **31 ms**                                                                      | [Lab 5](#measurements)                                                       |
+| Allocated in 30 s of play (8 ships), before → after  | 157 → **51 MB** (−68 %); minor GCs 28–30 → 12–14                                     | [Lab 7](#before--after-30-s-8-ships)                                         |
+| Frame work p99 (simulate + render), 8 ships          | 4.8–5.4 → **3.7–4.4 ms** (budget 16.7)                                               | [Lab 7](#before--after-30-s-8-ships)                                         |
+| Capacity of one process (2 vCPU)                     | **≈ 550 players** (70 rooms); bottleneck: the event loop's CPU, mostly socket writes | [Lab 7](#load-test-how-many-players-one-process-holds)                       |
+| Image                                                | **143 MB** uncompressed, 51 MB compressed; `docker stop` → exit 0 in **0.2 s**       | [Lab 8](#lab-8--ship-it-production-node-docker-metrics-and-a-public-address) |
+| A client flooding garbage, the other rooms' tick p99 | ≤ 2.9 ms calm → ≤ 1.8 ms under attack (no change)                                    | [Lab 8](#chaos)                                                              |
+| Round trip of two players outside my network         | _to be filled in after the public match_                                             | [Lab 8](#two-strangers)                                                      |
+
+## Known limitations
+
+- **One instance.** A room lives in one process's memory, and every player of a room must reach that
+  process; two instances behind a round-robin balancer would split rooms. Capacity is therefore one
+  process: ≈ 550 players on the 2-vCPU machine of the load test, fewer on a shared-cpu-1x VM (fly.toml
+  caps it at 300 connections). Scaling out needs sticky routing by room id or a shared bus (below).
+- **One region.** The server is in Frankfurt; a player in Asia has 250+ ms of round trip, and while
+  their own ship stays responsive (prediction), everyone else is shown 100 ms + half that late.
+- **No lag compensation.** The server decides hits on its present; remote ships are drawn 100 ms in
+  the past. At high round trips a shot that looked like a hit can miss.
+- **Tunnelling at 30 Hz.** A bullet and a ship flying head-on close 34.7 px per server tick, more than
+  the 34-px window in which they overlap; rarely, a bullet passes through (Lab 7 test).
+- **Phones install it, but don't play it.** The PWA installs and opens full-screen, but the controls
+  are a keyboard's — there are no touch controls yet.
+- **Nothing persists.** No accounts; match logs (replays) live in the container's `/tmp` and go away
+  with every deploy.
+
+## What I'd do next
+
+- **Sticky sessions** (route by room id — Fly's `fly-replay` header, or nginx `hash $room`) to run
+  several instances; then **Redis pub/sub** between them so one room could span instances, and measure
+  the added latency.
+- **Lag compensation**: keep 200 ms of past world states on the server and test a shot against the
+  world the shooter saw.
+- **Touch controls** for phones, and matchmaking ("play now" instead of picking a room).
+- Decode snapshots into preallocated buffers (structure of arrays) — the last allocation that reaches
+  the old generation (Lab 7).
+- Error tracking (Sentry) next to the logs, and an accounts + leaderboard service.
+
+## Tags
+
+| Tag                | What it added                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `lab-01`           | the event loop is the game loop: rAF, fixed-step accumulator, measurements           |
+| `lab-02`           | the entity model: prototypes, `this`, composition, determinism                       |
+| `lab-03`           | async loading: promises, `async`/`await`, the loading screen and its failures        |
+| `lab-04`           | Node: HTTP API, rooms, WebSocket server, streams, backpressure                       |
+| `lab-05`           | the server runs the game: prediction, reconciliation, interpolation, binary protocol |
+| `lab-06`           | TypeScript under `strict`, zod at every boundary                                     |
+| `lab-07`           | Vitest, fast-check, Playwright, CI; profiling, pooling, bots, load test              |
+| `lab-08`, `v1.0.0` | production: graceful shutdown, health, pino, metrics, hardening, Docker, deploy, PWA |
+
 ## Run it
+
+Development:
 
 ```bash
 nvm use            # Node 22.18+ (see .nvmrc): runs .ts files natively (type stripping)
@@ -51,16 +154,20 @@ Asteroids with a red outline hunt ships.
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `npm run typecheck`           | `tsc --noEmit` at the root and in every workspace (also in CI)           |
 | `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)           |
-| `npm test`                    | Vitest in all workspaces: 54 shared + 84 client + 77 server              |
+| `npm test`                    | Vitest in all workspaces: 54 shared + 84 client + 94 server              |
 | `npm run coverage`            | the same with V8 coverage; fails if shared/ drops below 85 %             |
 | `npm run e2e`                 | Playwright: two browsers, one room (builds and starts the server itself) |
 | `npm run build` / `npm start` | build the client / start the server (serves the build on :8080)          |
 | `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`               |
+| `docker compose up --build`   | the production image on :8080 (`docker compose stop`: graceful SIGTERM)  |
+| `scripts/docker-check.sh IMG` | size < 200 MB, non-root, healthy, `docker stop` → exit 0 (also in CI)    |
 
 The server is configured only through the environment (`server/.env.example` lists every variable with
 its default; `server/src/config.ts` parses them all with a zod schema and refuses to start on a bad value):
-`PORT`, `HOST`, `LOG_DIR`, `STATIC_DIR`, `LOG_LEVEL`, `MAX_ROOMS`, `MAX_PLAYERS`, `MAX_PAYLOAD`,
-`MSG_RATE`, `MSG_BURST`, `INPUT_RATE`, `INPUT_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`, and two switches for
+`PORT`, `HOST`, `LOG_DIR`, `STATIC_DIR`, `LOG_LEVEL`, `MAX_ROOMS`, `MAX_PLAYERS_PER_ROOM`, `MAX_PAYLOAD`,
+`MSG_RATE`, `MSG_BURST`, `INPUT_RATE`, `INPUT_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`,
+since Lab 8 `ALLOWED_ORIGINS`, `MAX_CONNECTIONS_PER_IP`, `HANDSHAKES_PER_IP_PER_S`, `HANDSHAKE_BURST`,
+`TRUST_PROXY`, `SHUTDOWN_GRACE_MS`, `APP_VERSION`, `GIT_SHA`, and two switches for
 demonstrations — `DEMO_ENDPOINTS=1` (`/api/slow`, replay modes without backpressure) and `DEV_FAULTS=1`
 (the Lab 3 `/__dev/` fault routes).
 
@@ -73,6 +180,8 @@ with `DEV_FAULTS=1`), `?jank=100`,
 `?interp=0`, `?delay=N` (interpolation delay in ticks), `?nondet` (Math.random() in the client's
 integrate). Lab 7: `?bots=N` (bots in the offline match), `?marks` (User Timing spans),
 `?worker` (decode snapshots in a Web Worker). Server: `POST /api/rooms/:id/bots {"count": N}`.
+Lab 8 endpoints: `/health` (liveness + version), `/ready` (readiness), `/metrics` (Prometheus),
+`/dashboard.html` (a page over `/metrics`).
 
 ## Layout
 
@@ -80,7 +189,12 @@ integrate). Lab 7: `?bots=N` (bots in the offline match), `?marks` (User Timing 
 package.json               npm workspaces: shared, client, server; `typecheck`
 tsconfig.base.json         strict, noUncheckedIndexedAccess, verbatimModuleSyntax, erasableSyntaxOnly
                            (each workspace has a tsconfig.json that extends it; Lab 6)
-.github/workflows/ci.yml   typecheck → Biome → tests + coverage → build → Playwright, on every push and PR
+.github/workflows/ci.yml   typecheck → Biome → tests + coverage → build → Playwright; the Docker image
+                           (size, user, health, docker stop) — on every push and PR
+.github/workflows/release.yml   tag v* → image → GHCR → Fly.io deploy → /health has the tag's commit
+Dockerfile .dockerignore   two stages: build (npm ci, Vite) → runtime (Alpine + node, prod deps only)
+compose.yaml fly.toml      local production-like run; the Fly.io app
+scripts/docker-*.sh        the image checks and the docker stop experiment (Lab 8)
 vitest.config.ts           one Vitest project per workspace, coverage thresholds (Lab 7)
 playwright.config.ts e2e/  the two-browser end-to-end scenario (Lab 7)
 shared/                    code both runtimes run — no DOM, no node: built-ins (Lab 5); compiled
@@ -112,6 +226,7 @@ client/                    the browser game (paths in the Lab 1–3 sections bel
     dev/                   URL flags, measurement probe, User Timing marks, fault injection
     net/decode-worker.ts   the Lab 7 worker experiment (off by default)
   public/assets/           manifest, sprite sheets + atlases, sounds, arenas
+  public/                  manifest.webmanifest, sw.js, icons/ (PWA); dashboard.html + .js (Lab 8)
   test/ tools/             Vitest suites; browser measurements (tools/profile.ts: Lab 7), asset generator
 server/                    (Lab 6: `node src/main.ts` — Node 22.18+ strips the types, no build step)
   .env.example             every setting with its default
@@ -126,12 +241,14 @@ server/                    (Lab 6: `node src/main.ts` — Node 22.18+ strips the
                            heartbeat, roster/chat broadcast, slow-client policy, the room's match
     match.ts               the authoritative game of one room: 30 Hz, inputs → step → snapshots
     netsim.ts              latency injector: lag, jitter and loss per connection
+    metrics.ts             /metrics: prom-client registry per server (Lab 8)
     bots.ts heartbeat.ts   server-side bots (the human input path), the ping/pong heartbeat
     ratelimit.ts logger.ts dev-faults.ts
     log/matchlog.ts        object-mode Transform → NDJSON, pipeline() to disk
     log/replay.ts          async generator over a match log; replay list
   test/                    Vitest: units, rooms + streams, HTTP, WebSocket, the real process, bots
-  tools/                   big-log generator, the Lab 4 measurements, loadtest.ts (Lab 7)
+  tools/                   big-log generator, the Lab 4 measurements, loadtest.ts (Lab 7),
+                           chaos.ts and lab8-experiments.ts (Lab 8)
 docs/                      measured results and screenshots per lab
 ```
 
@@ -1656,3 +1773,305 @@ against a production build.
   objects that live a second are what fill the old generation.
 - The tests made the optimizations possible: the Lab 5 hash still pins every bit of the simulation, so
   rewriting its loops, pooling its bullets and particles changed nothing a test could see.
+
+## Lab 8 — Ship It: Production Node, Docker, Metrics, and a Public Address
+
+### What I built
+
+**A production process — M1.** On SIGTERM (`server/src/main.ts`, `index.ts`, `ws.ts`) the server
+
+1. turns `/ready` to 503 and refuses new WebSocket handshakes (`shutting_down`);
+2. `server.close()` — no new connections;
+3. sends every client a `shutdown` message (a new server message in the zod protocol:
+   `{ type: "shutdown", reason, retryInMs }`) and a close frame with **1001 going away**;
+4. waits up to `SHUTDOWN_GRACE_MS` (3 s) for the close frames, then terminates stragglers;
+5. flushes and closes every match log, then its own log stream, and exits **0**.
+   A second signal, or 9 s without finishing, exits 1 — before Docker's or Fly's 10 s SIGKILL.
+   Measured with two players in a room (`server/tools/lab8-experiments.ts`): **exit 0 after 29–33 ms**;
+   both clients got `shutdown` 3–6 ms and 1001 4–10 ms after the signal; the log ends
+   `server.shutdown → matchlog.closed → server.closed → server.bye`.
+
+`/health` is liveness — `status`, `version`, `commit`, `ready`, uptime, rooms, players, memory,
+event-loop delay and utilization — and answers as long as the event loop does. `/ready` is
+readiness — 200 only while the server listens, has the client build in `STATIC_DIR` and is not
+shutting down. `uncaughtException` and `unhandledRejection` are logged at `fatal` with the stack, the
+clients get their close frames if that still works, and the process exits 1 for the supervisor to
+restart — there is no empty handler "to stay up".
+
+**Logs** are pino: one JSON line per event on stdout, ISO time, the level as a word, an event name
+instead of prose, and the room and player on everything that has them:
+
+```json
+{"level":"info","time":"2026-11-27T22:08:12.529Z","roomId":"classic-1-1","playerId":"6b139088","msg":"player.joined"}
+{"level":"warn","time":"2026-11-27T22:13:16.477Z","reason":"origin","status":403,"ip":"127.0.0.1","origin":"http://localhost:8104","msg":"ws.rejected"}
+```
+
+`LOG_LEVEL` sets the level; `password`, `token`, `secret`, `apiKey`, `authorization` and `cookie` are
+redacted at any depth; chat text and messages are never logged. Match logs (replays) are data, not
+logs, and stay files (`LOG_DIR`, `/tmp/replays` in the container).
+
+**`/metrics`** (prom-client, one registry per server; `server/src/metrics.ts`):
+
+| Metric                                                                             | What                                                                                               |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `dogfight_players`, `_bots`, `_rooms`, `_matches`, `_connections`                  | gauges, read from the live state at scrape time                                                    |
+| `dogfight_messages_received_total{type}`, `_sent_total{format}`                    | counters → messages/s                                                                              |
+| `dogfight_received_bytes_total`, `_sent_bytes_total`                               | counters → bytes/s                                                                                 |
+| `dogfight_tick_seconds` (histogram), `dogfight_tick_p99_seconds`                   | every tick of every match; the worst match's p99                                                   |
+| `dogfight_event_loop_utilization`, `_event_loop_delay_p99_seconds`, `_max_seconds` | since the previous scrape                                                                          |
+| `dogfight_memory_bytes{kind=rss,heapUsed,external}`, `dogfight_process_*`          | memory; Node's defaults (CPU, GC, handles)                                                         |
+| `dogfight_rejected_total{reason}`                                                  | origin, ip_limit, handshake_rate, rate_limited, bad_message, join_timeout, too_big, slow_client, … |
+| `dogfight_dropped_messages_total`, `dogfight_build_info{version,commit}`           | slow-client drops; the build                                                                       |
+
+`/dashboard.html` is a page over it (no library, polls every 2 s, counters become rates):
+
+![The dashboard during the chaos run: 3 people and 20 bots in three rooms; the rejected/s bump is the garbage flood](docs/lab-08/dashboard.png)
+
+**The version stamp.** The image is built with `GIT_SHA` and `APP_VERSION` (the tag) as build
+arguments; the server shows them in `/health` and `dogfight_build_info`, Vite stamps them into the
+client (`client/src/build.ts`), and the HUD has a line `build v1.0.0 · 1a2b3c4 (server v1.0.0 · 1a2b3c4)`
+— the client's build and the server's, from `/health`. The lobby shows the client's in its corner.
+
+**Configuration**, still one zod schema (`server/src/config.ts`), new in Lab 8: `ALLOWED_ORIGINS`
+(validated as origins — `https://x.com/play` is refused at start-up), `MAX_CONNECTIONS_PER_IP`,
+`HANDSHAKES_PER_IP_PER_S` + `HANDSHAKE_BURST`, `TRUST_PROXY`, `SHUTDOWN_GRACE_MS`,
+`MAX_PLAYERS_PER_ROOM` (was `MAX_PLAYERS`), `APP_VERSION`, `GIT_SHA`. `server/.env.example` lists them
+all; `.env` is in `.gitignore`; the only secret, `FLY_API_TOKEN`, lives in GitHub's secret store.
+
+**Hardening — M2.** The WebSocket server now runs with `noServer`: the HTTP server's `upgrade` event
+decides before `ws` allocates anything — wrong path 404, shutting down 503, **Origin not allowed 403**,
+**too many handshakes from one IP 429** (token bucket, 5/s, burst 20), **too many open connections from
+one IP 429** (20). The Origin rule (`originAllowed` in `ws.ts`): the page's own origin (the Origin's host
+equals the `Host` the request came to) is always allowed, `ALLOWED_ORIGINS` adds others, and a request
+with no Origin is let through — browsers always send one on a WebSocket handshake, so it is a script,
+which could forge any Origin anyway and is held by the per-IP limits instead. Behind Fly's proxy every
+connection comes from the proxy, so with `TRUST_PROXY=1` the client's address is `Fly-Client-IP`, else
+the **last** `X-Forwarded-For` hop (the one the proxy appended; the earlier ones are whatever the client
+claimed). The Lab 4 limits are unchanged — 4 KB payload (1009), message and input token buckets (4029),
+5 s join timeout (4008), the slow-client policy (4030) — and every close is now counted by reason.
+The page itself gets a Content-Security-Policy: `connect-src 'self'`, no inline scripts, no
+`unsafe-eval`, `frame-ancestors 'none'` (zod runs `jitless` so it doesn't even try `new Function`).
+
+**The client after a restart.** `shutdown` or a 1001 → the player is back in the lobby with "The
+server is restarting. The rooms will be back in a few seconds." — the lobby keeps polling and the
+rooms reappear when the new process is up. A server that dies without a goodbye (1006) gets three
+quick reconnects (a network blip should not end a match), then the lobby: "Lost the connection to the
+server". Both are Playwright tests (`e2e/server-restart.spec.ts`): SIGTERM → lobby with the notice →
+a new server → 4 rooms listed; SIGKILL → lobby after ≈ 2.9 s.
+
+<a id="chaos"></a>
+
+### Chaos
+
+`node server/tools/chaos.ts` (→ `docs/lab-08/chaos.json`): three rooms in play, each one real client
+sending inputs + 7 bots (6 in room A, which has a second person). 20 s calm; then the second person in
+room A **vanishes** (TCP gone, no close frame); then 20 s of an **attacker** in room A sending ~1 000
+broken frames a second — JSON and binary garbage alternately — and reconnecting every time it is thrown
+out; then 20 s calm again. `/api/stats` and `/metrics` every second:
+
+| Phase               | tick p99, room A | room B (open-space-3) | room C (duel-4) | event loop busy |
+| ------------------- | ---------------: | --------------------: | --------------: | --------------: |
+| calm                |         6.6 ms ¹ |                2.9 ms |          2.6 ms |           5.6 % |
+| a player vanishes   |           1.1 ms |                1.0 ms |          1.8 ms |           5.2 % |
+| garbage flood, 20 s |           1.2 ms |                1.0 ms |          1.8 ms |           9.6 % |
+| calm again          |           0.9 ms |                0.4 ms |          1.2 ms |            10 % |
+
+¹ one slow tick during the warm-up; the per-second samples are in the JSON.
+
+The vanished player: the server saw the TCP connection end, removed them (`leave`, "disconnected"),
+and room A's match went on — 30 ticks a second, 7 seats. The attacker: of ~3 200 handshakes in 20 s,
+**3 063 were refused with 429** (`handshake_rate`) before the upgrade; the 119 that got through (= the
+burst of 20 + 5/s) were each closed at their **first** frame with 4000 (`bad_message`: 119) — the
+frames already in flight behind it are not parsed (that was a fix: the first run counted 690
+"rejections" for 69 connections). Cost: the event loop went from 5.6 % to 9.6 % busy, mostly
+refusing handshakes, and **the other rooms' tick p99 did not move** (≤ 1.8 ms during the flood vs
+≤ 2.9 ms calm). The kill-the-server cases are the e2e tests above.
+
+### Container and pipeline — M3
+
+`Dockerfile`, two stages:
+
+- **build** (`node:22-alpine3.22`): `package*.json` of all workspaces first, `npm ci`, then the sources,
+  `npm run build -w client` with `GIT_SHA`/`APP_VERSION`, then a clean
+  `npm ci --omit=dev --workspace=server --workspace=shared`: no Vite, TypeScript, Vitest, Playwright,
+  Biome or `@types`;
+- **runtime** (`alpine:3.22` + `libstdc++` + the `node` binary copied from the build stage — no npm,
+  npx, yarn or corepack, which `node:22-alpine` carries and an image can't lose by deleting them in a
+  later layer): `node_modules`, `shared/src`, `server/src`, `client/dist`, owned by root and read-only
+  for the `node` user (uid 1000) the process runs as; it writes only `/tmp`
+  (`compose.yaml` runs it `read_only` with a tmpfs). `NODE_ENV=production`, `EXPOSE 8080`,
+  `HEALTHCHECK` with `node -e fetch(…/health)` (there's no curl in the image),
+  **`CMD ["node", "server/src/main.ts"]`** — Node strips the types, so there is no compile step and
+  nothing but the server's own files to run.
+
+| Image (`scripts/docker-check.sh`)                        |                           |
+| -------------------------------------------------------- | ------------------------- |
+| filesystem, uncompressed                                 | **143 MB** (limit 200)    |
+| compressed (what is pulled)                              | 51 MB                     |
+| of which ours: `node_modules` / client / server + shared | 16.4 MB / 0.6 MB / 0.4 MB |
+| user                                                     | `node`                    |
+| `docker stop` with a match running                       | **exit 0 in 164–211 ms**  |
+
+I measured it on a stand-in base with the same layout (BusyBox + a glibc build of Node 22.23.5, since
+Docker Hub was not reachable from the machine I built on); CI builds the real Alpine images on every
+push and runs the same `scripts/docker-check.sh`, which fails above 200 MB, as root, unhealthy, or on
+a non-zero exit after `docker stop`.
+
+**Who gets SIGTERM** (`scripts/docker-signals.sh`, the same server in the build-stage image, which has
+npm):
+
+| `CMD`                                        | `docker stop` | exit code | the clients got           |
+| -------------------------------------------- | ------------: | --------: | ------------------------- |
+| `["node", "server/src/main.ts"]` (exec form) |        172 ms |         0 | `shutdown` + 1001         |
+| `["npm", "start", "-w", "server"]`           |        176 ms |         0 | `shutdown` + 1001         |
+| `sh -c "node server/src/main.ts; echo done"` | **10 173 ms** |   **137** | 1006 after 10 s (SIGKILL) |
+
+The textbook failure is the shell: PID 1 is `sh`, which neither handles SIGTERM nor passes it on, so
+Docker waits its 10 s and kills everything — every player drops mid-match, no logs flushed. npm 10
+does forward the signal (older npm didn't), but it is one more process in the way, and it isn't in the
+runtime image at all.
+
+**Layer order** (`docs/lab-08/docker-layer-cache.txt`): after a one-line change in `shared/`, a rebuild
+takes **2.7 s** with `package*.json` copied before the sources (`npm ci` comes from the cache) and
+**8.2 s** with `COPY . .` first (`npm ci` runs again on every change).
+
+**CI** (`.github/workflows/ci.yml`) gained a `docker` job — build with the GitHub Actions cache, then
+`scripts/docker-check.sh`. **Release** (`.github/workflows/release.yml`), on a tag `v*`: build →
+push `ghcr.io/reaffith/dogfight:<tag>` and `:latest` with OCI labels → `flyctl deploy --image …` →
+poll `https://dogfight-reaffith.fly.dev/health` until `commit` equals the tag's commit, else fail.
+
+<a id="deploy"></a>
+
+### Deploy
+
+`fly.toml`: one machine in Frankfurt (`fra`), `auto_stop_machines = "off"` (a WebSocket server must not
+be stopped for being "idle"), `min_machines_running = 1`, `kill_signal = "SIGTERM"`,
+`kill_timeout = "10s"`, a check on `/ready`, `TRUST_PROXY=1`, a connection limit of 300. Fly terminates
+TLS at its edge and forwards plain HTTP and the WebSocket upgrade to port 8080 inside its network; the
+page is `https://`, so the client opens `wss://` (`socketUrl()` follows `location.protocol`). Fly's proxy
+closes connections idle for 60 s; the server pings every 15 s (Lab 4) and sends 30 snapshots a second
+in a match, so a connection is never idle.
+
+One-time setup (needs the account, so it's mine to do, not the pipeline's):
+
+```bash
+fly auth login
+fly apps create dogfight-reaffith                      # the URL: https://dogfight-reaffith.fly.dev
+fly tokens create deploy -a dogfight-reaffith          # → GitHub: Settings → Secrets → FLY_API_TOKEN
+git push origin main lab-08 v1.0.0                     # the tag runs release.yml
+# GitHub → Packages → dogfight → visibility: public (so Fly can pull the image without credentials)
+curl -s https://dogfight-reaffith.fly.dev/health       # "commit" = git rev-parse --short v1.0.0
+```
+
+Then an uptime monitor (UptimeRobot or Better Stack, free) on `https://dogfight-reaffith.fly.dev/health`
+every minute, alerting by e-mail.
+
+### Launch — M4
+
+**PWA.** `client/public/manifest.webmanifest` (name, `display: fullscreen`, landscape, theme colours,
+192/512 icons and a maskable one), `apple-touch-icon`, and `sw.js` — a service worker that keeps Vite's
+content-hashed files cache-first and everything else network-first (a deploy shows up on the next
+load), and never touches `/api`, `/ws`, `/health`, `/ready` or `/metrics`. There is no offline mode to
+fake: the game needs the server. Chromium registers it and reports the page installable; installing it
+on a phone is in the list below.
+
+<a id="two-strangers"></a>
+
+**Two strangers.** _To be filled in after the public match:_ two people outside my network in one room
+at the same time; their round trip from the netgraph (N).
+
+| Player | Where (city / network) | RTT p50 | RTT p99 | Loss | Notes |
+| ------ | ---------------------- | ------: | ------: | ---: | ----- |
+| A      |                        |         |         |      |       |
+| B      |                        |         |         |      |       |
+
+### Console experiments
+
+`node server/tools/lab8-experiments.ts` (→ `docs/lab-08/experiments.json`):
+
+- **`kill -TERM`** with two players: exit 0 after 29 ms; both got `shutdown` and 1001.
+- **`kill -STOP` for 3 s, then `-CONT`**, a bot match running: during the stop `/health` did not answer
+  (1 s timeout) — which is exactly what a liveness check is for. After `-CONT`:
+  `dogfight_event_loop_delay_max_seconds` = **2.99 s**, the match counted 1 overrun — but
+  `dogfight_event_loop_utilization` read **0.002**: a stopped process isn't busy, it isn't running at
+  all, so ELU can't see a freeze; the delay can. (The first version of the delay gauge used
+  `monitorEventLoopDelay` and missed this freeze too: after `reset()` its first sample only sets a
+  baseline — the Lab 7 flaky test again. It is measured with a plain 10 ms timer now.)
+- **Origin**: a page on `http://localhost:8104` opening `ws://127.0.0.1:8105/ws` — with the check:
+  **refused** (403 at the handshake, the browser reports close 1006, the server logs `ws.rejected
+  {reason: "origin"}`); with `ALLOWED_ORIGINS=*`: **open**.
+- **Mixed content**: an `https://` page (self-signed certificate) doing `new WebSocket("ws://192.0.2.2:8107/ws")`
+  → `SecurityError: Failed to construct 'WebSocket': An insecure WebSocket connection may not be
+  initiated from a page loaded over HTTPS.` and in the console "Mixed Content: … This request has been
+  blocked; this endpoint must be available over WSS." (To `127.0.0.1` the same code connects: loopback
+  is "potentially trustworthy" and exempt — the first run of the experiment fooled me that way.)
+
+### Tests
+
+`npm test`: 232 Vitest tests (54 shared + 84 client + 94 server). New (`server/test/production.test.ts`,
+17): the Lab 8 config variables and their validation; `originAllowed` on six cases; `/health` with the
+version and `/ready` turning 503 while closing or without a client build; `/metrics` counting players,
+messages, bytes, ticks and a garbage frame; the handshake refusals (Origin 403, per-IP cap 429 until a
+socket closes, handshake rate 429, `X-Forwarded-For` with `TRUST_PROXY`); a client vanishing mid-match;
+pino lines with redaction and stacks. `process.test.js` checks that SIGTERM gives `shutdown` + 1001 and
+exit 0 in under 10 s with the pino lines in order. `npm run e2e`: 4 Playwright tests (the two Lab 8
+ones above).
+
+### Still to do by hand
+
+These need accounts, people or a phone, so they are not in the repository yet: the Fly app and the
+`FLY_API_TOKEN` secret, the GHCR package made public, the push of `v1.0.0` (which deploys); the
+uptime monitor; installing the PWA on a phone; the match with two people from other networks and their
+RTT in the table above; the 3–5 minute demo video linked at the top.
+
+### Reflection
+
+- **SIGTERM → exit.** Not ready; stop accepting; `shutdown` + 1001 to every client; up to 3 s for their
+  close frames; flush match logs and stdout; exit 0 — 30 ms with two players. `CMD npm start` puts npm
+  (or, in shell form, `sh`) at PID 1; a shell does not pass the signal on, so the server never hears it,
+  Docker SIGKILLs after 10 s and every player drops without a goodbye (exit 137 in the table). A server
+  that ignores SIGTERM does the same on every deploy.
+- **Scaling.** A REST API keeps no state between requests, so any instance can serve any request. A
+  WebSocket server keeps the room — the match, the world, the sockets — in one process's memory, so
+  everyone in a room must reach the same process for the whole match. Sticky sessions route by room id
+  (a hash in nginx, `fly-replay` on Fly) — rooms spread over instances, each room on one. Redis
+  pub/sub relays room events between instances so one room could span them, at the price of a hop of
+  latency on every message. I shipped one instance: ≈ 550 players is more than this game will see, and
+  it is the only one of the three that is simple and correct.
+- **wss://.** Browsers refuse `ws://` from an `https://` page (the SecurityError above), and a game
+  page has to be https. TLS ends at Fly's edge; inside, the proxy speaks plain HTTP to port 8080 — so
+  the proxy must pass the Upgrade, and its idle timeout (60 s) has to be beaten by traffic: the 15 s ping.
+- **Origin.** CORS governs what a page may _read_ from a `fetch`; a WebSocket isn't covered, and the
+  browser sends the visitor's cookies with it. So the server checks the `Origin` header itself, in the
+  `upgrade` handler, before the handshake completes.
+- **Liveness vs readiness.** Liveness: is the process alive and responsive? If not, the platform
+  restarts it. Readiness: can it take traffic now? If not, it stays up but gets no new players — while
+  starting, and during the seconds of a graceful shutdown.
+- **JSON logs to stdout.** The platform collects stdout and keeps, rotates and searches it; files inside
+  a container vanish with it. JSON lines are filterable by field (`roomId == "classic-1-1"`) instead of
+  by regex. pino keeps formatting cheap and can move it to a worker thread (a transport) — Lab 4's
+  lesson: whatever runs on the main thread delays every socket and every tick.
+- **Multi-stage.** Stage 1 has the compilers and test tools — Vite, TypeScript, Vitest, Playwright,
+  npm — and the source; stage 2 has the built client, the server's sources and production
+  dependencies. Less to download, less to attack. `package*.json` first, then `npm ci`, then the source:
+  the dependency layer is reused until a dependency changes (2.7 s vs 8.2 s).
+- **Capacity × RTT.** ≈ 550 players per process on 2 vCPUs, ~half on a shared-cpu-1x. From Frankfurt a
+  player in Europe has 20–60 ms of RTT, well inside what prediction and 100 ms of interpolation hide.
+  So one instance serves a few hundred concurrent players in Europe well; the first thing to change
+  would be the bandwidth bill and the CPU spent on socket writes — 27 KB/s per player — by sending
+  only what changed (delta snapshots), before adding instances.
+- **3 a.m.** The uptime monitor e-mails when `/health` fails; Fly restarts the machine after failed
+  checks. First look: the logs (`fly logs`, the `process.crash` line with its stack, or the last
+  `server.*` lines), then `/metrics` — connections, event-loop delay and utilization, RSS, rejections
+  — and `/health`'s `commit` to know which build it was.
+
+### What I learned
+
+- Production is mostly about the edges of a process's life — how it starts (ready or not), how it
+  stops (SIGTERM, 1001, flush), how it dies (crash, restart) — and the game code didn't change for it.
+- Measure the thing you will be paged for: event-loop utilization looked like the obvious health
+  metric and is blind to a frozen process; the delay is not.
+- Defences are cheapest at the door: refusing a handshake costs less than parsing the frame after it,
+  and the per-IP limits turned 1 000 garbage frames a second into 6 parsed ones.
+- A tag that deploys, and a `/health` that says which commit is running, make "what is live?" a
+  question with an answer.

@@ -1,0 +1,4 @@
+Updated 1 path from the index
+good: rebuild after a one-line change in shared/: 2652 ms; npm ci: 1 cached
+Updated 1 path from the index
+bad: rebuild after a one-line change in shared/: 8158 ms; npm ci: 0 cached

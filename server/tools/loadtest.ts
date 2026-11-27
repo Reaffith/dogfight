@@ -41,6 +41,10 @@ async function startServer(): Promise<ChildProcess> {
       LOG_LEVEL: "warn",
       LOG_DIR: "/tmp/dogfight-loadtest-logs",
       MAX_ROOMS: "130",
+      // every load client comes from 127.0.0.1: the Lab 8 per-IP limits would refuse them
+      MAX_CONNECTIONS_PER_IP: "100000",
+      HANDSHAKES_PER_IP_PER_S: "100000",
+      HANDSHAKE_BURST: "100000",
     },
     stdio: ["ignore", "inherit", "inherit"],
   });

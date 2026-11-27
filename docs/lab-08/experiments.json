@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-27T22:15:06.484Z",
+  "node": "v22.23.5",
+  "sigterm": {
+    "exitAfterMs": 29,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "clients": [
+      {
+        "shutdownMessageAfterMs": 3,
+        "closeCode": 1001,
+        "closedAfterMs": 4
+      },
+      {
+        "shutdownMessageAfterMs": 3,
+        "closeCode": 1001,
+        "closedAfterMs": 5
+      }
+    ],
+    "log": [
+      "server.listening",
+      "server.shutdown",
+      "matchlog.closed",
+      "server.closed",
+      "server.bye"
+    ]
+  },
+  "sigstop": {
+    "before": {
+      "elu": 0.02260140771393242,
+      "loopDelayP99s": 0.00109,
+      "loopDelayMaxS": 0.002241,
+      "tickP99s": 0.001201
+    },
+    "duringHealth": "no answer in 1 s (TimeoutError)",
+    "healthAnsweredAfterContMs": 5,
+    "healthAfter": {
+      "eventLoopDelayMs": {
+        "p50": 0.21,
+        "p99": 2.25,
+        "max": 2993.12
+      },
+      "eventLoopUtilization": 0.017
+    },
+    "metricsAfter": {
+      "elu": 0.002067469795556227,
+      "loopDelayP99s": 2.992127,
+      "loopDelayMaxS": 2.992127,
+      "tickP99s": 0.001201
+    },
+    "matchAfter": [
+      {
+        "overruns": 1,
+        "ticks": 138
+      }
+    ]
+  },
+  "origin": {
+    "from": "http://localhost:8104",
+    "withCheck": "closed 1006",
+    "withoutCheck": "open",
+    "serverLog": {
+      "level": "warn",
+      "time": "2026-11-27T22:15:16.288Z",
+      "reason": "origin",
+      "status": 403,
+      "ip": "127.0.0.1",
+      "origin": "http://localhost:8104",
+      "msg": "ws.rejected"
+    }
+  },
+  "mixedContent": {
+    "page": "https://localhost:8443/",
+    "url": "ws://192.0.2.2:8107/ws",
+    "attempt": "threw SecurityError: Failed to construct 'WebSocket': An insecure WebSocket connection may not be initiated from a page loaded over HTTPS.",
+    "console": [
+      "Mixed Content: The page at 'https://localhost:8443/' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.0.2.2:8107/ws'. This request has been blocked; this endpoint must be available over WSS."
+    ]
+  }
+}

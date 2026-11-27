@@ -1,0 +1,4 @@
+variant | command | docker stop | exit code
+node-exec | node server/src/main.ts | 172 ms | exit 0
+npm-exec | npm start -w server | 176 ms | exit 0
+shell-then | sh -c node server/src/main.ts; echo done | 10173 ms | exit 137

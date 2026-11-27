@@ -1,0 +1,2650 @@
+{
+  "date": "2026-11-27T22:19:26.333Z",
+  "node": "v22.23.5",
+  "phaseSeconds": 20,
+  "rooms": [
+    "classic-1-1",
+    "open-space-3",
+    "duel-4"
+  ],
+  "attacker": {
+    "framesSent": 1190,
+    "connected": 119,
+    "closedByServer": {
+      "4000": 119
+    },
+    "refused": {
+      "429": 3063
+    }
+  },
+  "rejectedAtEnd": {
+    "origin": 0,
+    "ip_limit": 0,
+    "handshake_rate": 3063,
+    "bad_path": 0,
+    "shutting_down": 0,
+    "rate_limited": 0,
+    "bad_message": 119,
+    "not_joined": 0,
+    "room_unavailable": 0,
+    "join_timeout": 0,
+    "too_big": 0,
+    "slow_client": 0
+  },
+  "victimRoomAfterVanish": [
+    {
+      "p99": 0.551,
+      "ticks": 725,
+      "players": 7,
+      "bots": 6
+    },
+    {
+      "p99": 0.769,
+      "ticks": 755,
+      "players": 7,
+      "bots": 6
+    },
+    {
+      "p99": 1.077,
+      "ticks": 785,
+      "players": 7,
+      "bots": 6
+    }
+  ],
+  "summary": {
+    "calm": {
+      "tickP99Ms": {
+        "classic-1-1": 6.605,
+        "open-space-3": 2.876,
+        "duel-4": 2.56
+      },
+      "elu": 0.056
+    },
+    "vanish": {
+      "tickP99Ms": {
+        "classic-1-1": 1.077,
+        "open-space-3": 1.041,
+        "duel-4": 1.816
+      },
+      "elu": 0.052
+    },
+    "garbage": {
+      "tickP99Ms": {
+        "classic-1-1": 1.199,
+        "open-space-3": 1.041,
+        "duel-4": 1.816
+      },
+      "elu": 0.096
+    },
+    "after": {
+      "tickP99Ms": {
+        "classic-1-1": 0.935,
+        "open-space-3": 0.419,
+        "duel-4": 1.216
+      },
+      "elu": 0.1
+    }
+  },
+  "samples": [
+    {
+      "t": 3.4,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 6.605,
+          "ticks": 91,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.876,
+          "ticks": 90,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 2.56,
+          "ticks": 90,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.07133111498377498,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 4.4,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 4.824,
+          "ticks": 121,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.468,
+          "ticks": 120,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.706,
+          "ticks": 120,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.06313364864029031,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 5.4,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 5.471,
+          "ticks": 152,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.468,
+          "ticks": 151,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.706,
+          "ticks": 150,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.06617716964845045,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 6.4,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 5.471,
+          "ticks": 182,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.468,
+          "ticks": 181,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.706,
+          "ticks": 180,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.056725260278803084,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 7.4,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 5.471,
+          "ticks": 212,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.158,
+          "ticks": 211,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.395,
+          "ticks": 210,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0567291051117821,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 8.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 5.471,
+          "ticks": 242,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.158,
+          "ticks": 241,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.395,
+          "ticks": 241,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.059169862083355555,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 9.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 5.471,
+          "ticks": 272,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.33,
+          "ticks": 271,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.706,
+          "ticks": 271,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.06581145857238063,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 10.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 4.824,
+          "ticks": 302,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 2.33,
+          "ticks": 301,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.706,
+          "ticks": 301,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05070740915971391,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 11.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 4.824,
+          "ticks": 333,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 332,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.821,
+          "ticks": 331,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.055663951613031386,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 12.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.745,
+          "ticks": 363,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.75,
+          "ticks": 362,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.821,
+          "ticks": 361,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05169124221382657,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 13.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.745,
+          "ticks": 393,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 392,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.713,
+          "ticks": 391,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05796822393411085,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 14.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.745,
+          "ticks": 423,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 422,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.395,
+          "ticks": 422,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05324867960144653,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 15.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.075,
+          "ticks": 453,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 452,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.395,
+          "ticks": 452,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05259670464094175,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 16.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.075,
+          "ticks": 483,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 482,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 2.035,
+          "ticks": 482,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05412220949981095,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 17.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.044,
+          "ticks": 513,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 512,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 2.035,
+          "ticks": 512,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.056104524465402004,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 18.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.044,
+          "ticks": 544,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.519,
+          "ticks": 543,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 2.035,
+          "ticks": 542,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.04787645435675337,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 19.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.044,
+          "ticks": 574,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.107,
+          "ticks": 573,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.618,
+          "ticks": 572,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05407747420173406,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 20.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.075,
+          "ticks": 604,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.107,
+          "ticks": 603,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.618,
+          "ticks": 603,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0535590525420198,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 21.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.075,
+          "ticks": 634,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.985,
+          "ticks": 633,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.618,
+          "ticks": 633,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.050495987928440275,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 22.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.769,
+          "ticks": 664,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.797,
+          "ticks": 663,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.618,
+          "ticks": 663,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.045950354052346126,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 23.5,
+      "phase": "calm",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.551,
+          "ticks": 694,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.985,
+          "ticks": 694,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.691,
+          "ticks": 693,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.04683755056515223,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 24.5,
+      "phase": "vanish",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.551,
+          "ticks": 725,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.985,
+          "ticks": 724,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.529,
+          "ticks": 723,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05299914032734751,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 25.5,
+      "phase": "vanish",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.769,
+          "ticks": 755,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.041,
+          "ticks": 754,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.691,
+          "ticks": 753,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.04702395987767485,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 26.6,
+      "phase": "vanish",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.077,
+          "ticks": 785,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.041,
+          "ticks": 784,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 784,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.05507045177434615,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 0,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 0,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 27.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.077,
+          "ticks": 815,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.041,
+          "ticks": 814,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 814,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.11242914717189974,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 96,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 24,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 28.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.077,
+          "ticks": 845,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.041,
+          "ticks": 844,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 844,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10467184947078544,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 250,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 29,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 29.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.077,
+          "ticks": 875,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 1.041,
+          "ticks": 874,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 874,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10418879114179072,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 402,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 34,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 30.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.769,
+          "ticks": 906,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.74,
+          "ticks": 905,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 904,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10600377529520127,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 556,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 40,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 31.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.823,
+          "ticks": 936,
+          "players": 8,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.74,
+          "ticks": 935,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 934,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09819585626503956,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 712,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 45,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 4
+    },
+    {
+      "t": 32.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.823,
+          "ticks": 966,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.74,
+          "ticks": 965,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 965,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0933403941940212,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 870,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 50,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 33.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 996,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.47,
+          "ticks": 995,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 995,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09925058627098973,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1024,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 55,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 34.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1026,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.47,
+          "ticks": 1025,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.816,
+          "ticks": 1025,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09439942870749118,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1181,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 60,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 35.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1056,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.428,
+          "ticks": 1055,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.498,
+          "ticks": 1055,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09946620723033081,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1337,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 65,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 36.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.823,
+          "ticks": 1086,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.428,
+          "ticks": 1085,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.595,
+          "ticks": 1085,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09131198855378579,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1498,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 70,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 37.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1117,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.428,
+          "ticks": 1116,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.595,
+          "ticks": 1115,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09320378798838916,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1655,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 75,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 38.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1147,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.428,
+          "ticks": 1146,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.595,
+          "ticks": 1145,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0904617310536112,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1814,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 80,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 39.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1177,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.412,
+          "ticks": 1176,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.466,
+          "ticks": 1175,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09377158959450675,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 1973,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 85,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 40.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1207,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.412,
+          "ticks": 1206,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.452,
+          "ticks": 1206,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09493484814226383,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2132,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 90,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 41.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1237,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.412,
+          "ticks": 1236,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.414,
+          "ticks": 1236,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09670356965908526,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2290,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 95,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 42.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.916,
+          "ticks": 1267,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1267,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.414,
+          "ticks": 1266,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09717707647134456,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2448,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 100,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 43.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.199,
+          "ticks": 1298,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.428,
+          "ticks": 1297,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.414,
+          "ticks": 1296,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09762629864459665,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2607,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 105,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 44.6,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 1.199,
+          "ticks": 1328,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1327,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.414,
+          "ticks": 1326,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09387840264212818,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2767,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 110,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 45.7,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.892,
+          "ticks": 1358,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1357,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.564,
+          "ticks": 1357,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.09752989768296948,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 2916,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 115,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 46.7,
+      "phase": "garbage",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.833,
+          "ticks": 1388,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1387,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1387,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0706802856875206,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 47.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.589,
+          "ticks": 1424,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1423,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1423,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03158683691874241,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 48.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.589,
+          "ticks": 1454,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1453,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1453,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.5744537547216283,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 49.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.552,
+          "ticks": 1484,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.419,
+          "ticks": 1484,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1483,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.033440101257936054,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 50.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.552,
+          "ticks": 1515,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.415,
+          "ticks": 1514,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1513,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.26064658780801564,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 51.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.39,
+          "ticks": 1545,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.405,
+          "ticks": 1544,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1543,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03334442400748631,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 52.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.427,
+          "ticks": 1575,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.393,
+          "ticks": 1574,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1574,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.1545906061219976,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 53.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.39,
+          "ticks": 1605,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.393,
+          "ticks": 1604,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1604,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.032846956044687396,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 54.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.39,
+          "ticks": 1635,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.377,
+          "ticks": 1634,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1634,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10509790059707072,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 55.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.39,
+          "ticks": 1665,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.367,
+          "ticks": 1664,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.478,
+          "ticks": 1664,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.0334502613283,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 56.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.39,
+          "ticks": 1695,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.367,
+          "ticks": 1695,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.391,
+          "ticks": 1694,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10409466453887616,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 57.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.733,
+          "ticks": 1726,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.368,
+          "ticks": 1725,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 0.484,
+          "ticks": 1724,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03642831732376315,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 58.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.733,
+          "ticks": 1756,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.368,
+          "ticks": 1755,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1754,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10712752331790981,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 59.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.935,
+          "ticks": 1786,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.367,
+          "ticks": 1785,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1784,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03530106500571113,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 60.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.935,
+          "ticks": 1816,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.368,
+          "ticks": 1815,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1815,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.10105498649764325,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 61.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.935,
+          "ticks": 1846,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.397,
+          "ticks": 1845,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1845,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.033993212118784914,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 62.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.733,
+          "ticks": 1876,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.397,
+          "ticks": 1875,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1875,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.18164843395067573,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 63.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.733,
+          "ticks": 1906,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.397,
+          "ticks": 1904,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1905,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.033693828746160205,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 64.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.733,
+          "ticks": 1936,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.397,
+          "ticks": 1935,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1935,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.034657643227066444,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 65.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.456,
+          "ticks": 1967,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.405,
+          "ticks": 1965,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1965,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03392284276183909,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    },
+    {
+      "t": 66.9,
+      "phase": "after",
+      "ticks": {
+        "classic-1-1": {
+          "p99": 0.456,
+          "ticks": 1997,
+          "players": 7,
+          "bots": 6
+        },
+        "open-space-3": {
+          "p99": 0.405,
+          "ticks": 1995,
+          "players": 8,
+          "bots": 7
+        },
+        "duel-4": {
+          "p99": 1.216,
+          "ticks": 1995,
+          "players": 8,
+          "bots": 7
+        }
+      },
+      "elu": 0.03389227368054263,
+      "rejected": {
+        "origin": 0,
+        "ip_limit": 0,
+        "handshake_rate": 3063,
+        "bad_path": 0,
+        "shutting_down": 0,
+        "rate_limited": 0,
+        "bad_message": 119,
+        "not_joined": 0,
+        "room_unavailable": 0,
+        "join_timeout": 0,
+        "too_big": 0,
+        "slow_client": 0
+      },
+      "connections": 3
+    }
+  ]
+}

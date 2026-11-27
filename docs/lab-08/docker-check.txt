@@ -1,0 +1,9 @@
+image filesystem: 143 MB (uncompressed)
+runs as: node
+health: healthy
+{"status":"ok","version":"v0.8.0-local","commit":"7b1880a","ready":true,"uptimeS":5,"rooms":4,"players":0,"connections":0,"droppedMessages":0,"memory":{"rss":117321728,"heapUsed":18085080,"external":10246843},"eventLoopDelayMs":{"p50":0.15,"p99":1.8,"max":6.99},"eventLoopUtilization":0.092}
+docker stop: 164 ms, exit code 0
+{"level":"info","time":"2026-11-27T22:15:45.768Z","signal":"SIGTERM","players":0,"msg":"server.shutdown"}
+{"level":"info","time":"2026-11-27T22:15:45.769Z","msg":"server.closed"}
+{"level":"info","time":"2026-11-27T22:15:45.769Z","ms":1,"msg":"server.bye"}
+OK
