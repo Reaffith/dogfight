@@ -14,6 +14,12 @@
  *   ?latency=MS          delay every asset by MS (dev/preview server only)
  *   ?sequential          load assets one after another instead of Promise.all (timing comparison)
  *   ?lobbyFault=slow|500 make /api/rooms time out or fail
+ * Lab 5 (server rooms only):
+ *   ?codec=json          JSON snapshots and inputs instead of the binary format
+ *   ?lag=MS&jitter=MS&drop=PCT   the server's latency injector for this connection (also: key L)
+ *   ?predict=0 ?reconcile=0 ?interp=0   switch off prediction / reconciliation / interpolation
+ *   ?delay=N             interpolation delay in ticks (default 3 = 100 ms; also: keys [ and ])
+ *   ?nondet              Math.random() inside the client's integrate: watch the corrections grow
  */
 export function readFlags(search) {
   const q = new URLSearchParams(search);
@@ -31,6 +37,17 @@ export function readFlags(search) {
     latency: Number(q.get("latency")) || 0,
     sequential: q.has("sequential"),
     lobbyFault: q.get("lobbyFault"),
+    codec: q.get("codec") === "json" ? "json" : "bin",
+    netsim: {
+      lag: Number(q.get("lag")) || 0,
+      jitter: Number(q.get("jitter")) || 0,
+      drop: Number(q.get("drop")) || 0,
+    },
+    predict: q.get("predict") !== "0",
+    reconcile: q.get("reconcile") !== "0",
+    interp: q.get("interp") !== "0",
+    delay: Math.max(0, Number(q.get("delay") ?? 3)),
+    nondet: q.has("nondet"),
   };
 }
 

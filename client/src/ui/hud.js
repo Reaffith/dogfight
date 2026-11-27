@@ -12,7 +12,7 @@ export function attachHud(world, { signal } = {}) {
   const on = (type, fn) => world.addEventListener(type, (e) => fn(e.detail), { signal });
 
   on("kill", (d) => {
-    if (d.killer) say(`${name(d.killer)} destroyed ${name(d.victim)}  +200`);
+    if (d.killer != null) say(`${name(d.killer)} destroyed ${name(d.victim)}  +200`);
     else say(`${name(d.victim)} crashed into an asteroid`);
   });
   on("pickup", (d) => say(`${name(d.player)} picked up ${d.effect}`));

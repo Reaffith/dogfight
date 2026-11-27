@@ -1,0 +1,13 @@
+{
+  "name": "@dogfight/shared",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Code both runtimes run: the deterministic simulation, the protocol and the codecs. No DOM, no Node built-ins.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

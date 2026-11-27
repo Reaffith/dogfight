@@ -18,6 +18,8 @@ export const DEFAULTS = Object.freeze({
   MAX_PAYLOAD: "4096",
   MSG_RATE: "10",
   MSG_BURST: "20",
+  INPUT_RATE: "45", // inputs come at 30/s; the bucket allows for jitter
+  INPUT_BURST: "90",
   JOIN_TIMEOUT_MS: "5000",
   HEARTBEAT_MS: "15000",
   SLOW_CLIENT_BYTES: "65536",
@@ -72,6 +74,8 @@ export function loadConfig(env = process.env, { root = SERVER_ROOT } = {}) {
     maxPayload: int("MAX_PAYLOAD", 256, 1 << 20),
     msgRate: int("MSG_RATE", 1, 1000),
     msgBurst: int("MSG_BURST", 1, 10000),
+    inputRate: int("INPUT_RATE", 1, 1000),
+    inputBurst: int("INPUT_BURST", 1, 10000),
     joinTimeoutMs: int("JOIN_TIMEOUT_MS", 50, 60000),
     heartbeatMs: int("HEARTBEAT_MS", 50, 600000),
     slowClientBytes: int("SLOW_CLIENT_BYTES", 1024, 1 << 26),
@@ -79,6 +83,7 @@ export function loadConfig(env = process.env, { root = SERVER_ROOT } = {}) {
     devFaults: bool("DEV_FAULTS"),
   };
   if (config.msgBurst < config.msgRate) problems.push("MSG_BURST must be ≥ MSG_RATE");
+  if (config.inputBurst < config.inputRate) problems.push("INPUT_BURST must be ≥ INPUT_RATE");
   if (problems.length) throw new ConfigError(problems);
   return Object.freeze(config);
 }

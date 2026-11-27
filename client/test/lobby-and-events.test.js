@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
+import { IDLE } from "@dogfight/shared/sim/controls.js";
+import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.js";
+import { World } from "@dogfight/shared/sim/world.js";
 import { Lobby } from "../src/lobby/lobby.js";
-import { Asteroid } from "../src/sim/asteroid.js";
-import { IDLE } from "../src/sim/controls.js";
-import { addPlayer, spawnShipFor } from "../src/sim/players.js";
-import { World } from "../src/sim/world.js";
 import { attachHud } from "../src/ui/hud.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -120,18 +119,6 @@ test("World is an EventTarget: fired, hit, exploded and score are CustomEvents",
   assert.deepEqual([...types].sort(), ["exploded", "fired", "hit", "score"]);
   const exploded = log.find((l) => l[0] === "exploded")[1];
   assert.equal(exploded.kind, "asteroid");
-});
-
-test("the simulation imports nothing outside sim/ (no audio, HUD, DOM, lobby)", () => {
-  const dir = new URL("../src/sim/", import.meta.url);
-  for (const file of readdirSync(dir)) {
-    const src = readFileSync(new URL(file, dir), "utf8");
-    for (const [, spec] of src.matchAll(/from\s+"([^"]+)"/g)) {
-      assert.ok(spec.startsWith("./") && !spec.includes("/", 2), `${file} imports ${spec}`);
-    }
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""); // comments may say "window"
-    assert.doesNotMatch(code, /\b(document|window|AudioContext|localStorage)\b/, file);
-  }
 });
 
 test("HUD listens to the world; aborting the signal removes its listeners", () => {

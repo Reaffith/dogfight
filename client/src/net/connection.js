@@ -1,4 +1,4 @@
-import { FATAL_CLOSE_CODES, PROTOCOL_VERSION } from "./protocol.js";
+import { FATAL_CLOSE_CODES, PROTOCOL_VERSION } from "@dogfight/shared/protocol/protocol.js";
 
 /**
  * A WebSocket that survives a flaky network.
@@ -11,6 +11,10 @@ import { FATAL_CLOSE_CODES, PROTOCOL_VERSION } from "./protocol.js";
  *    (FATAL_CLOSE_CODES) does not reconnect — it would be rejected again.
  *  - Incoming messages are dispatched as events named after their type ("welcome", "roster",
  *    "chat", …), so listeners subscribe to what they need. Also: "open", "close", "status", "fatal".
+ *    Binary frames (Lab 5 snapshots) arrive as a "binary" event with the ArrayBuffer.
+ *  - sendRaw() sends an already-encoded frame (Lab 5 inputs) or drops it: an input that missed its
+ *    moment is worthless, the next one carries it again.
+ *  - bytesIn / bytesOut count what went over the socket, for the netgraph.
  *
  * The "open" event fires before the queue is flushed: a listener can send `join` first.
  */
@@ -40,6 +44,8 @@ export class Connection extends EventTarget {
     this.#opts = { baseMs, maxMs, maxQueue, random };
     this.status = "idle";
     this.retryInMs = 0;
+    this.bytesIn = 0;
+    this.bytesOut = 0;
   }
 
   get queued() {
@@ -57,11 +63,20 @@ export class Connection extends EventTarget {
     const data = JSON.stringify({ v: PROTOCOL_VERSION, ...message });
     if (this.#socket?.readyState === 1) {
       this.#socket.send(data);
+      this.bytesOut += data.length;
       return true;
     }
     if (this.#queue.length >= this.#opts.maxQueue) this.#queue.shift();
     this.#queue.push(data);
     return false;
+  }
+
+  /** Sends an encoded frame (string or bytes) now, or drops it if the socket is not open. */
+  sendRaw(data) {
+    if (this.#socket?.readyState !== 1) return false;
+    this.#socket.send(data);
+    this.bytesOut += typeof data === "string" ? data.length : data.byteLength;
+    return true;
   }
 
   /** The player left: no reconnects, nothing queued survives. */
@@ -84,15 +99,26 @@ export class Connection extends EventTarget {
   #open() {
     this.#setStatus(this.#attempt ? "reconnecting" : "connecting");
     const socket = new this.#WebSocket(this.#url);
+    socket.binaryType = "arraybuffer";
     this.#socket = socket;
     socket.onopen = () => {
       if (socket !== this.#socket) return;
       this.#attempt = 0;
       this.#setStatus("open");
       this.dispatchEvent(new Event("open"));
-      while (this.#queue.length && socket.readyState === 1) socket.send(this.#queue.shift());
+      while (this.#queue.length && socket.readyState === 1) {
+        const data = this.#queue.shift();
+        socket.send(data);
+        this.bytesOut += data.length;
+      }
     };
     socket.onmessage = (e) => {
+      if (typeof e.data !== "string") {
+        this.bytesIn += e.data.byteLength;
+        this.dispatchEvent(new CustomEvent("binary", { detail: e.data }));
+        return;
+      }
+      this.bytesIn += e.data.length;
       let msg;
       try {
         msg = JSON.parse(e.data);

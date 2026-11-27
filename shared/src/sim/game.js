@@ -75,6 +75,20 @@ export function createDirector(arena = DEFAULT_ARENA) {
 }
 
 /**
+ * An arena with its asteroids and its director but no players: what a server match (Lab 5) starts
+ * from. Players join and leave while it runs (players.js: addPlayer, spawnShipFor, removePlayer).
+ */
+export function createArena({ seed = 2026, arena = DEFAULT_ARENA } = {}) {
+  const world = new World({ seed, width: arena.width, height: arena.height });
+  world.arena = arena;
+  for (let i = 0; i < arena.asteroids; i++) {
+    spawnAsteroid(world, { hunter: i >= arena.asteroids - arena.hunters });
+  }
+  world.director = createDirector(arena);
+  return world;
+}
+
+/**
  * A new match in `arena`: you, a bot, the arena's asteroids (some of them hunt ships), a director.
  * `sandbox` is Lab 1's empty arena with one ship in the centre (used by the Lab 1 experiments).
  */

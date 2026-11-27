@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { CODECS } from "@dogfight/shared/codec/index.js";
 import { WebSocket } from "ws";
 import { loadConfig } from "../src/config.js";
 import { startServer } from "../src/index.js";
@@ -60,7 +61,7 @@ export function rawRequest(port, path, { method = "GET", headers = {}, body } = 
 }
 
 /**
- * A test WebSocket client: messages land in an inbox; `next(type)` waits for the next one of that
+ * A test WebSocket client: messages (JSON, or decoded binary snapshots) land in an inbox; `next(type)` waits for the next one of that
  * type. `closed` resolves with { code, reason }.
  */
 export function wsClient(url, options) {
@@ -68,8 +69,9 @@ export function wsClient(url, options) {
   const inbox = [];
   const waiters = [];
   socket.on("error", () => {}); // the tests look at close codes, not at errors
-  socket.on("message", (data) => {
-    const msg = JSON.parse(data.toString());
+  socket.on("message", (data, isBinary) => {
+    // binary frames are snapshots (Lab 5); everything else is JSON
+    const msg = isBinary ? CODECS.bin.decodeSnapshot(data) : JSON.parse(data.toString());
     const i = waiters.findIndex((w) => w.type === msg.type);
     if (i >= 0) waiters.splice(i, 1)[0].resolve(msg);
     else inbox.push(msg);
@@ -87,7 +89,7 @@ export function wsClient(url, options) {
     closed,
     inbox,
     send(msg) {
-      socket.send(typeof msg === "string" ? msg : JSON.stringify({ v: 0, ...msg }));
+      socket.send(typeof msg === "string" ? msg : JSON.stringify({ v: 1, ...msg }));
     },
     next(type, timeoutMs = 2000) {
       const i = inbox.findIndex((m) => m.type === type);

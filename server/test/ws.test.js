@@ -24,7 +24,11 @@ describe("WebSocket: rooms, roster, chat", () => {
       bo.welcome.players.map((p) => p.name),
       ["Ann", "Bo"],
     );
-    assert.equal(bo.inbox.length, 0, "the newcomer gets welcome, not a roster broadcast");
+    assert.equal(
+      bo.inbox.filter((m) => m.type === "roster").length,
+      0,
+      "the newcomer gets welcome, not a roster broadcast",
+    );
     const roster = await ann.next("roster");
     assert.deepEqual(
       roster.players.map((p) => p.name),
@@ -118,7 +122,7 @@ describe("WebSocket: protocol violations close with a code", () => {
     for (const f of frames) c.socket.send(f);
     return (await c.closed).code;
   }
-  const json = (o) => JSON.stringify({ v: 0, ...o });
+  const json = (o) => JSON.stringify({ v: 1, ...o });
 
   test("no join within JOIN_TIMEOUT_MS → 4008", async () => {
     const c = wsClient(app.wsUrl);

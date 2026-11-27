@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Asteroid } from "../src/sim/asteroid.js";
-import { Bullet } from "../src/sim/bullet.js";
-import { Entity } from "../src/sim/entity.js";
-import { Explosion } from "../src/sim/explosion.js";
-import { Pickup } from "../src/sim/pickup.js";
-import { mulberry32 } from "../src/sim/random.js";
-import { Ship } from "../src/sim/ship.js";
-import { Vector2 } from "../src/sim/vector.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
+import { Bullet } from "@dogfight/shared/sim/bullet.js";
+import { Entity } from "@dogfight/shared/sim/entity.js";
+import { Explosion } from "@dogfight/shared/sim/explosion.js";
+import { Pickup } from "@dogfight/shared/sim/pickup.js";
+import { mulberry32 } from "@dogfight/shared/sim/random.js";
+import { Ship } from "@dogfight/shared/sim/ship.js";
+import { Vector2 } from "@dogfight/shared/sim/vector.js";
 
 test("Vector2 methods are pure: a.add(b) changes neither a nor b", () => {
   const a = new Vector2(1, 2);

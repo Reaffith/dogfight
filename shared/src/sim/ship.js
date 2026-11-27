@@ -64,6 +64,7 @@ export class Ship extends Entity {
     super({ x, y, angle, radius: SHIP.radius, kind: "ship" });
     this.playerId = playerId;
     this.controls = IDLE;
+    this.held = false;
     this.thrust = false;
     this.invulnerable = SHIP.spawnShield; // seconds left
     this.effects = new Map(); // pickup effects: name -> seconds left
@@ -74,7 +75,13 @@ export class Ship extends Entity {
     return this.#hp;
   }
 
+  /** Seconds until the weapon can fire again (read-only; snapshots send it for bullet prediction). */
+  get cooldown() {
+    return this.#cooldown;
+  }
+
   update(dt) {
+    if (this.held) return; // the server has no input for this tick (controls.HOLD)
     const next = integrate(this, this.controls, dt);
     this.pos = next.pos;
     this.vel = next.vel;
@@ -108,6 +115,7 @@ export class Ship extends Entity {
       ownerId: this.playerId,
       ttl: WEAPON.bulletTtl,
       damage: WEAPON.damage,
+      seq: this.controls.seq ?? 0, // which input fired it: the client matches its predicted bullet by this
     });
     if (this.effects.has("homing")) {
       bullet.homing = homing({

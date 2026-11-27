@@ -13,6 +13,16 @@ export function addPlayer(world, { id, name, bot = false }) {
   return player;
 }
 
+/** The player leaves the match: their ship disappears with them (no explosion, no score). */
+export function removePlayer(world, id) {
+  const player = world.players.get(id);
+  if (!player) return;
+  if (player.shipId != null) world.despawn(player.shipId);
+  player.shipId = null;
+  player.left = true; // a pending respawn timer checks this
+  world.players.delete(id);
+}
+
 /** Distance from `pos` to the nearest collidable surface (negative if inside something). */
 function clearance(world, pos) {
   let best = Number.POSITIVE_INFINITY;
@@ -72,7 +82,9 @@ export function killShip(world, ship, killerId = null) {
     victim.shipId = null;
     // An arrow, not `world.after(RESPAWN_DELAY, respawn)` with a method: the timer calls fn(world),
     // so a detached method would get the wrong `this` / arguments. Same family of bugs as ship.fire.
-    world.after(RESPAWN_DELAY, () => spawnShipFor(world, victim.id));
+    world.after(RESPAWN_DELAY, () => {
+      if (!victim.left) spawnShipFor(world, victim.id);
+    });
   }
   world.emit("exploded", { kind: "ship", x: ship.pos.x, y: ship.pos.y, playerId: ship.playerId });
   if (killer) {

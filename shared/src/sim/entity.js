@@ -34,6 +34,15 @@ export class Entity {
     return this.#id;
   }
 
+  /**
+   * World.spawn gives the entity an id from the world's own counter, so ids depend only on what
+   * happened in that world (determinism across processes) and fit the snapshot's u16 (Lab 5).
+   * A static method may touch #id of any instance; nothing but World calls it.
+   */
+  static adopt(entity, id) {
+    entity.#id = id;
+  }
+
   /** Called by World at the start of every step, before anything moves. */
   savePrevious() {
     this.prevPos = this.pos;

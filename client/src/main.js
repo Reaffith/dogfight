@@ -1,3 +1,5 @@
+import { botControls } from "@dogfight/shared/sim/bot.js";
+import { createGame, DEFAULT_ARENA } from "@dogfight/shared/sim/game.js";
 import { loadGameAssets } from "./assets/assets.js";
 import { LoadError } from "./assets/loader.js";
 import { attachSound, createSoundSystem } from "./audio/sound.js";
@@ -8,6 +10,7 @@ import { Lobby } from "./lobby/lobby.js";
 import { mountLobbyView } from "./lobby/lobby-view.js";
 import { createLoop } from "./loop.js";
 import { Connection } from "./net/connection.js";
+import { NetGame } from "./net/net-game.js";
 import { fitArena, setupCanvas } from "./render/canvas.js";
 import {
   drawArena,
@@ -18,10 +21,10 @@ import {
   drawHud,
   drawPopups,
   drawScoreboard,
+  HELP,
 } from "./render/draw.js";
+import { drawNetgraph } from "./render/netgraph.js";
 import { drawLoading } from "./render/screens.js";
-import { botControls } from "./sim/bot.js";
-import { createGame, DEFAULT_ARENA } from "./sim/game.js";
 import { mountChatView } from "./ui/chat-view.js";
 import { attachHud, recent } from "./ui/hud.js";
 
@@ -162,17 +165,30 @@ function showLobby() {
   if (probe) probe.lobby = lobby;
 }
 
-/** ws:// or wss:// on the same host the page came from (Vite proxies /ws to the Node server in dev). */
+/**
+ * ws:// or wss:// on the same host the page came from (Vite proxies /ws to the Node server in dev).
+ * The query carries the codec and the latency injector's settings for this connection.
+ */
 function socketUrl() {
-  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+  const q = new URLSearchParams({ codec: flags.codec });
+  for (const [k, v] of Object.entries(flags.netsim)) if (v) q.set(k, String(v));
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?${q}`;
 }
 
+/** Latency presets for key L (round trip ± jitter, % of inputs/snapshots lost). */
+const NETSIM_PRESETS = [
+  { lag: 0, jitter: 0, drop: 0 },
+  { lag: 100, jitter: 0, drop: 0 },
+  { lag: 100, jitter: 30, drop: 2 },
+  { lag: 250, jitter: 50, drop: 5 },
+];
+
 /**
- * Lab 4: joining a room opens a WebSocket to the server — roster and chat. The match itself is
- * still simulated locally (the server learns about ships in Lab 5). The connection reconnects on
- * its own and re-sends `join` every time it opens.
+ * Joining a server room: one WebSocket for everything — roster and chat (Lab 4) and the game itself
+ * (Lab 5): the server runs the match, NetGame predicts, reconciles and interpolates. The connection
+ * reconnects on its own and re-sends `join` every time it opens.
  */
-function connectToRoom(room, name, signal) {
+function connectToRoom(room, name, arena, signal) {
   const connection = new Connection(socketUrl());
   connection.addEventListener(
     "open",
@@ -192,9 +208,20 @@ function connectToRoom(room, name, signal) {
   });
   app.chat = mountChatView(chatRoot, connection, { room, me: name });
   signal.addEventListener("abort", () => app.chat.destroy());
+  const game = new NetGame(connection, {
+    arena,
+    codec: flags.codec,
+    interpDelayTicks: flags.delay,
+    predict: flags.predict,
+    reconcile: flags.reconcile,
+    interpolate: flags.interp,
+    nondeterministic: flags.nondet,
+  }).attach(signal);
+  game.netsim = { ...flags.netsim };
   connection.connect();
   app.connection = connection;
   if (probe) probe.connection = connection;
+  return game;
 }
 
 function startMatch({ room, name }) {
@@ -202,9 +229,12 @@ function startMatch({ room, name }) {
   app.match?.abort();
   app.match = new AbortController();
   const { signal } = app.match;
-  if (room.id !== "local") connectToRoom(room, name, signal);
-  const world = createGame({ seed: flags.seed, sandbox: flags.sandbox, arena });
-  world.players.get("p1").name = name;
+  // a server room: the server simulates, the client predicts and interpolates (Lab 5);
+  // "local" is the offline match against the bot from Labs 1–3
+  const net = room.id !== "local" ? connectToRoom(room, name, arena, signal) : null;
+  const world = net ?? createGame({ seed: flags.seed, sandbox: flags.sandbox, arena });
+  if (!net) world.players.get("p1").name = name;
+  app.net = net;
   attachSound(world, sound, { signal });
   app.hud = attachHud(world, { signal });
   app.world = world;
@@ -212,7 +242,7 @@ function startMatch({ room, name }) {
   app.lobby = null;
   app.matchStartedAt = performance.now();
   app.screen = "playing";
-  if (flags.thisbug) {
+  if (flags.thisbug && !net) {
     // Lab 2: the naive wiring, kept behind a flag to demonstrate the bug. `ship.fire` is passed as a
     // function value; the event system calls it with this = window, not the ship, and the first
     // `this.#cooldown` throws. The game itself never does this: firing is a control read by the step.
@@ -231,6 +261,7 @@ function startMatch({ room, name }) {
 function leaveMatch(reason = null) {
   app.match?.abort(); // sound, HUD, chat and the connection go away with it
   app.world = null;
+  app.net = null;
   app.hud = null;
   app.chat = null;
   app.connection = null;
@@ -248,12 +279,32 @@ window.addEventListener("keydown", (e) => {
     } else if (app.screen === "playing" && !flags.autostart) leaveMatch();
   }
   if (e.code === "KeyM" && app.screen === "playing") sound.toggleMute();
+  if (app.net && app.screen === "playing" && !e.repeat) netKey(e.code);
   if (e.code === "Enter" && app.screen === "playing" && app.chat) {
     e.preventDefault();
     app.chat.focus();
   }
 });
 window.addEventListener("pointerdown", () => sound.unlock());
+
+/** Lab 5 netcode switches, live (also shown in the netgraph). */
+function netKey(code) {
+  const game = app.net;
+  const s = game.settings;
+  if (code === "Digit1") s.predict = !s.predict;
+  else if (code === "Digit2") s.reconcile = !s.reconcile;
+  else if (code === "Digit3") s.interpolate = !s.interpolate;
+  else if (code === "BracketLeft") s.interpDelayTicks = Math.max(0, s.interpDelayTicks - 1);
+  else if (code === "BracketRight") s.interpDelayTicks = Math.min(15, s.interpDelayTicks + 1);
+  else if (code === "KeyN") showNet = !showNet;
+  else if (code === "KeyL") {
+    const n = game.netsim;
+    const i = NETSIM_PRESETS.findIndex(
+      (p) => p.lag === n.lag && p.jitter === n.jitter && p.drop === n.drop,
+    );
+    game.setNetsim(NETSIM_PRESETS[(i + 1) % NETSIM_PRESETS.length]);
+  }
+}
 // Polling an invisible lobby is wasted requests: pause it while the tab is hidden.
 document.addEventListener("visibilitychange", () => {
   if (app.screen !== "lobby" || !app.lobby) return;
@@ -267,14 +318,19 @@ let frameHead = 0;
 let frameCount = 0;
 let paused = false;
 let showHud = true;
+let showNet = true;
 
 function simulate(dt) {
-  if (input.justPressed("KeyP")) paused = !paused;
+  if (input.justPressed("KeyP") && !app.net) paused = !paused; // a server match cannot be paused
   if (input.justPressed("KeyH")) showHud = !showHud;
   const controls = readControls(input);
   input.endStep();
   const world = app.world;
   if (app.screen !== "playing" || !world) return;
+  if (app.net) {
+    app.net.update(dt, controls); // inputs to the server and prediction, 30 times a second
+    return;
+  }
   if (paused) {
     for (const e of world) e.savePrevious(); // nothing moves, so nothing to interpolate
     return;
@@ -316,6 +372,7 @@ function render(alpha) {
     return;
   }
 
+  app.net?.frame(now); // interpolated remote entities + predicted local ship, for this frame
   drawBackdrop(world);
   drawEntities(ctx, world, alpha, now, app.assets?.sprites);
   drawPopups(ctx, recent(app.hud.popups, world.time, 1.2));
@@ -323,7 +380,9 @@ function render(alpha) {
 
   if (showHud) {
     const extra = [
-      `entities  ${world.size}  (pairs ${world.stats.pairs})`,
+      app.net
+        ? `entities  ${world.size}  (server room: ${app.room.name})`
+        : `entities  ${world.size}  (pairs ${world.stats.pairs})`,
       `sound     ${sound.muted ? "muted" : sound.state}`,
     ];
     if (paused) extra.push("PAUSED (P)");
@@ -331,11 +390,12 @@ function render(alpha) {
     drawHud(ctx, loop.stats, extra);
     drawScoreboard(ctx, view, world);
     drawFrameGraph(ctx, view, frameTimes, frameHead);
+    if (app.net && showNet) drawNetgraph(ctx, view, app.net);
     const feed = recent(app.hud.feed, world.time, 4);
     if (app.notice && now - app.matchStartedAt < 8000)
       feed.unshift({ text: `⚠ ${app.notice}`, age: 0 });
     drawFeed(ctx, view, feed);
-    drawHelp(ctx, view);
+    drawHelp(ctx, view, app.net ? HELP.online : HELP.offline);
   }
 }
 
@@ -365,6 +425,9 @@ if (probe) {
     sound,
     get world() {
       return app.world;
+    },
+    get net() {
+      return app.net;
     },
     ship: () => app.world?.get(app.world.players.get("p1").shipId),
   };

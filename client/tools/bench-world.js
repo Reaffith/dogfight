@@ -4,9 +4,9 @@
  *
  *   node tools/bench-world.js
  */
-import { Asteroid } from "../src/sim/asteroid.js";
-import { range } from "../src/sim/random.js";
-import { World } from "../src/sim/world.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
+import { range } from "@dogfight/shared/sim/random.js";
+import { World } from "@dogfight/shared/sim/world.js";
 
 const rows = [];
 for (const n of [100, 500, 1000, 2000, 5000]) {

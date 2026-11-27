@@ -160,6 +160,12 @@ export function createHttpHandler({ config, rooms, log, stats }) {
       return sendJson(res, 405, { error: "GET or POST" }, { allow: "GET, POST" });
     }
 
+    if (pathname === "/api/stats" && method === "GET") {
+      // Lab 5: one entry per running match — tick duration and timer jitter, bytes, inputs
+      const matches = rooms.all().flatMap((room) => (room.match ? [room.match.stats()] : []));
+      return sendJson(res, 200, { uptimeS: Math.round((Date.now() - started) / 1000), matches });
+    }
+
     if (pathname === "/api/replays" && method === "GET") {
       return sendJson(res, 200, { replays: await listReplays(config.logDir) });
     }

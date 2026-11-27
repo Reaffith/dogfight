@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
+import { ARENAS as ARENA_DEFS } from "@dogfight/shared/sim/arenas.js";
 import { openMatchLog } from "./log/matchlog.js";
 
-export const ARENAS = Object.freeze(["classic", "belt", "open"]);
+export const ARENAS = Object.freeze(Object.keys(ARENA_DEFS));
 
 /** Rooms that exist from start-up and are never deleted, even when empty. */
 export const DEFAULT_ROOMS = Object.freeze([
@@ -81,6 +82,11 @@ export class Room extends EventEmitter {
     this.#record("chat", { from: message.from, text });
     this.emit("chat", message);
     return message;
+  }
+
+  /** A game event from the room's match (kill, pickup, …) goes into the same match log. */
+  log(type, data) {
+    this.#record(type, data);
   }
 
   #record(type, data) {

@@ -4,9 +4,10 @@
  * Since Lab 2 it runs the whole game (you, the bot, asteroids, pickups), not just one ship.
  * Used by test/loop.test.js and tools/framerate-table.js.
  */
+
+import { botControls } from "@dogfight/shared/sim/bot.js";
+import { createGame } from "@dogfight/shared/sim/game.js";
 import { createLoop } from "../src/loop.js";
-import { botControls } from "../src/sim/bot.js";
-import { createGame } from "../src/sim/game.js";
 
 /** Scripted input as a function of simulated time: thrust, then a right turn, then coast and shoot. */
 export function scriptedControls(simTime) {

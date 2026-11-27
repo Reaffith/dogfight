@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Asteroid } from "../src/sim/asteroid.js";
-import { Bullet } from "../src/sim/bullet.js";
-import { IDLE } from "../src/sim/controls.js";
-import { homing, homingSystem } from "../src/sim/homing.js";
-import { Pickup } from "../src/sim/pickup.js";
-import { addPlayer, spawnShipFor } from "../src/sim/players.js";
-import { Ship } from "../src/sim/ship.js";
-import { World } from "../src/sim/world.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
+import { Bullet } from "@dogfight/shared/sim/bullet.js";
+import { IDLE } from "@dogfight/shared/sim/controls.js";
+import { homing, homingSystem } from "@dogfight/shared/sim/homing.js";
+import { Pickup } from "@dogfight/shared/sim/pickup.js";
+import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.js";
+import { Ship } from "@dogfight/shared/sim/ship.js";
+import { World } from "@dogfight/shared/sim/world.js";
 
 function setup() {
   const world = new World();

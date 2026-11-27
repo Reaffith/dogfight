@@ -43,12 +43,12 @@ describe("protocol v0", () => {
   const parse = (obj) => parseClientMessage(typeof obj === "string" ? obj : JSON.stringify(obj));
 
   test("valid messages are returned trimmed, without v", () => {
-    assert.deepEqual(parse({ v: 0, type: "join", room: " duel-4 ", name: " Taras " }), {
+    assert.deepEqual(parse({ v: 1, type: "join", room: " duel-4 ", name: " Taras " }), {
       ok: true,
       msg: { type: "join", room: "duel-4", name: "Taras" },
     });
-    assert.deepEqual(parse({ v: 0, type: "leave" }).msg, { type: "leave" });
-    assert.equal(parseClientMessage(Buffer.from('{"v":0,"type":"chat","text":"hi"}')).ok, true);
+    assert.deepEqual(parse({ v: 1, type: "leave" }).msg, { type: "leave" });
+    assert.equal(parseClientMessage(Buffer.from('{"v":1,"type":"chat","text":"hi"}')).ok, true);
   });
 
   const cases = [
@@ -57,15 +57,15 @@ describe("protocol v0", () => {
     ["array", ["[1,2]"], CLOSE.BAD_SHAPE],
     ["null", ["null"], CLOSE.BAD_SHAPE],
     ["no version", [{ type: "chat", text: "x" }], CLOSE.BAD_VERSION],
-    ["future version", [{ v: 1, type: "chat", text: "x" }], CLOSE.BAD_VERSION],
-    ["unknown type", [{ v: 0, type: "teleport" }], CLOSE.UNKNOWN_TYPE],
-    ["prototype key as type", [{ v: 0, type: "toString" }], CLOSE.UNKNOWN_TYPE],
-    ["extra field", [{ v: 0, type: "chat", text: "x", admin: true }], CLOSE.BAD_SHAPE],
-    ["missing field", [{ v: 0, type: "join", room: "a" }], CLOSE.BAD_SHAPE],
-    ["number for string", [{ v: 0, type: "chat", text: 42 }], CLOSE.BAD_SHAPE],
-    ["blank", [{ v: 0, type: "chat", text: "   " }], CLOSE.BAD_SHAPE],
-    ["too long", [{ v: 0, type: "chat", text: "x".repeat(LIMITS.text + 1) }], CLOSE.BAD_SHAPE],
-    ["control char", [{ v: 0, type: "join", room: "a", name: "a\u0007b" }], CLOSE.BAD_SHAPE],
+    ["future version", [{ v: 2, type: "chat", text: "x" }], CLOSE.BAD_VERSION],
+    ["unknown type", [{ v: 1, type: "teleport" }], CLOSE.UNKNOWN_TYPE],
+    ["prototype key as type", [{ v: 1, type: "toString" }], CLOSE.UNKNOWN_TYPE],
+    ["extra field", [{ v: 1, type: "chat", text: "x", admin: true }], CLOSE.BAD_SHAPE],
+    ["missing field", [{ v: 1, type: "join", room: "a" }], CLOSE.BAD_SHAPE],
+    ["number for string", [{ v: 1, type: "chat", text: 42 }], CLOSE.BAD_SHAPE],
+    ["blank", [{ v: 1, type: "chat", text: "   " }], CLOSE.BAD_SHAPE],
+    ["too long", [{ v: 1, type: "chat", text: "x".repeat(LIMITS.text + 1) }], CLOSE.BAD_SHAPE],
+    ["control char", [{ v: 1, type: "join", room: "a", name: "a\u0007b" }], CLOSE.BAD_SHAPE],
   ];
   for (const [name, [data, binary], code] of cases) {
     test(`rejects: ${name} → ${code}`, () => {
@@ -81,7 +81,7 @@ describe("protocol v0", () => {
 
   test("encode adds the version", () => {
     assert.deepEqual(JSON.parse(encode("chat", { text: "hi" })), {
-      v: 0,
+      v: 1,
       type: "chat",
       text: "hi",
     });

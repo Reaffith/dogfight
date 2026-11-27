@@ -1,6 +1,6 @@
-import { wrapCoord } from "../sim/arena.js";
-import { mulberry32 } from "../sim/random.js";
-import { lerpAngle, lerpWrapped } from "./interpolate.js";
+import { lerpAngle, lerpWrapped } from "@dogfight/shared/net/interpolate.js";
+import { wrapCoord } from "@dogfight/shared/sim/arena.js";
+import { mulberry32 } from "@dogfight/shared/sim/random.js";
 
 const GRID = 100; // world px between grid lines
 const FONT = "ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
@@ -364,10 +364,14 @@ export function drawPopups(ctx, popups) {
   }
 }
 
+export const HELP = {
+  offline: "← → turn   ↑ thrust   ↓ brake   Space fire   P pause   M mute   H hide HUD   Esc lobby",
+  online:
+    "← → turn   ↑ thrust   ↓ brake   Space fire   Enter chat   1 2 3 netcode   [ ] delay   L lag   N netgraph   Esc lobby",
+};
+
 /** Controls hint at the bottom centre. */
-export function drawHelp(ctx, view) {
-  const text =
-    "← → turn   ↑ thrust   ↓ brake   Space fire   P pause   M mute   H hide HUD   Esc lobby";
+export function drawHelp(ctx, view, text = HELP.offline) {
   ctx.font = `13px ${FONT}`;
   ctx.textBaseline = "bottom";
   ctx.textAlign = "left";

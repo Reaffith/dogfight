@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Asteroid } from "../src/sim/asteroid.js";
-import { botControls } from "../src/sim/bot.js";
-import { circlesOverlap, findCollisionsNaive } from "../src/sim/collision.js";
-import { IDLE } from "../src/sim/controls.js";
-import { Entity } from "../src/sim/entity.js";
-import { createGame } from "../src/sim/game.js";
-import { addPlayer, RESPAWN_DELAY, spawnShipFor } from "../src/sim/players.js";
-import { World } from "../src/sim/world.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
+import { botControls } from "@dogfight/shared/sim/bot.js";
+import { circlesOverlap, findCollisionsNaive } from "@dogfight/shared/sim/collision.js";
+import { IDLE } from "@dogfight/shared/sim/controls.js";
+import { Entity } from "@dogfight/shared/sim/entity.js";
+import { createGame } from "@dogfight/shared/sim/game.js";
+import { addPlayer, RESPAWN_DELAY, spawnShipFor } from "@dogfight/shared/sim/players.js";
+import { World } from "@dogfight/shared/sim/world.js";
 import { snapshot } from "../tools/fake-display.js";
 
 const DT = 1 / 60;

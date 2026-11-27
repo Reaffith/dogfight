@@ -1,6 +1,7 @@
 import { ARENA, wrapPosition } from "./arena.js";
 import { findCollisionsNaive } from "./collision.js";
-import { IDLE } from "./controls.js";
+import { HOLD, IDLE } from "./controls.js";
+import { Entity } from "./entity.js";
 import { homingSystem } from "./homing.js";
 import { mulberry32 } from "./random.js";
 import { RULES, resolveCollision } from "./rules.js";
@@ -9,7 +10,7 @@ import { RULES, resolveCollision } from "./rules.js";
  * The entity store, the simulation step and the event bus (World extends EventTarget: it dispatches
  * "fired", "hit", "exploded", "kill", "score", "pickup" as CustomEvents).
  *
- * Entities live in a Map<id, Entity>: numeric keys stay numbers, `size` is real, insertion order is
+ * Entities live in a Map<id, Entity> (ids come from the world's own counter, see #allocateId): numeric keys stay numbers, `size` is real, insertion order is
  * the iteration order (so every run updates entities in the same order — determinism), and there are
  * no inherited keys like "constructor".
  *
@@ -24,6 +25,7 @@ export class World extends EventTarget {
   #pending = [];
   #timers = [];
   #stepping = false;
+  #lastId = 0;
 
   constructor({
     width = ARENA.width,
@@ -52,10 +54,23 @@ export class World extends EventTarget {
   }
 
   spawn(entity) {
+    Entity.adopt(entity, this.#allocateId());
     entity.world = this;
     if (this.#stepping) this.#pending.push(entity);
     else this.#entities.set(entity.id, entity);
     return entity;
+  }
+
+  /**
+   * The next free id in 1..65535: unique among the entities of this world, and small enough for the
+   * binary snapshot's u16. After 65535 it wraps and skips ids still in use.
+   */
+  #allocateId() {
+    for (;;) {
+      this.#lastId = (this.#lastId % 65535) + 1;
+      const id = this.#lastId;
+      if (!this.#entities.has(id) && !this.#pending.some((e) => e.id === id)) return id;
+    }
   }
 
   /** Deferred: marks the entity dead; it disappears at the end of the current (or next) step. */
@@ -106,7 +121,10 @@ export class World extends EventTarget {
 
     for (const player of this.players.values()) {
       const ship = this.get(player.shipId);
-      if (ship?.alive) ship.controls = inputs.get(player.id) ?? IDLE;
+      if (!ship?.alive) continue;
+      const controls = inputs.get(player.id) ?? IDLE;
+      ship.held = controls === HOLD;
+      ship.controls = ship.held ? IDLE : controls;
     }
 
     homingSystem(this, dt);

@@ -57,8 +57,8 @@ test("queues while connecting; 'open' fires before the queue flushes, so join go
   assert.equal(conn.queued, 1);
   socket().open();
   assert.deepEqual(socket().sent, [
-    { v: 0, type: "join", room: "r", name: "Ann" },
-    { v: 0, type: "chat", text: "queued" },
+    { v: 1, type: "join", room: "r", name: "Ann" },
+    { v: 1, type: "chat", text: "queued" },
   ]);
   assert.equal(conn.send({ type: "chat", text: "live" }), true);
   assert.equal(conn.queued, 0);
@@ -79,12 +79,12 @@ test("messages are dispatched by type; garbage is ignored", () => {
   const { conn, log, socket } = make();
   conn.connect();
   socket().open();
-  socket().receive({ v: 0, type: "chat", text: "hi" });
+  socket().receive({ v: 1, type: "chat", text: "hi" });
   socket().receive("{not json");
-  socket().receive({ v: 0, nope: true });
+  socket().receive({ v: 1, nope: true });
   assert.deepEqual(
     log.filter(([t]) => t === "chat"),
-    [["chat", { v: 0, type: "chat", text: "hi" }]],
+    [["chat", { v: 1, type: "chat", text: "hi" }]],
   );
 });
 
