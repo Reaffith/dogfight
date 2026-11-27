@@ -1,0 +1,16 @@
+{
+ "latency": {
+  "noPrediction": {
+   "rttMs": 101,
+   "medianMs": 229,
+   "minMs": 227,
+   "maxMs": 231
+  },
+  "prediction": {
+   "rttMs": 101,
+   "medianMs": 31,
+   "minMs": 30,
+   "maxMs": 45
+  }
+ }
+}

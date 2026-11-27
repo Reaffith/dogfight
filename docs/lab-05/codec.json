@@ -1,0 +1,83 @@
+{
+ "node": "v22.23.5",
+ "live": {
+  "bin": {
+   "codec": "bin",
+   "players": 4,
+   "seconds": 12,
+   "downKBs": 15.96,
+   "upKBs": 0.295,
+   "bytesPerSnapshot": 545,
+   "snapshotsPerSec": 30,
+   "clientDecodeUsP50": 8.7,
+   "server": {
+    "tickMs": {
+     "p50": 0.291,
+     "p99": 1.238,
+     "max": 4.276
+    },
+    "jitterMs": {
+     "p50": 0.087,
+     "p99": 1.123,
+     "max": 1.129
+    },
+    "encodeUs": {
+     "p50": 1.573,
+     "p99": 72.099,
+     "max": 108.928
+    },
+    "entities": 29,
+    "overruns": 0
+   }
+  },
+  "json": {
+   "codec": "json",
+   "players": 4,
+   "seconds": 12,
+   "downKBs": 138.07,
+   "upKBs": 5.893,
+   "bytesPerSnapshot": 4713,
+   "snapshotsPerSec": 30,
+   "clientDecodeUsP50": 20.4,
+   "server": {
+    "tickMs": {
+     "p50": 0.373,
+     "p99": 0.863,
+     "max": 2.544
+    },
+    "jitterMs": {
+     "p50": 0.076,
+     "p99": 1.098,
+     "max": 1.103
+    },
+    "encodeUs": {
+     "p50": 25.873,
+     "p99": 68.002,
+     "max": 129.271
+    },
+    "entities": 32,
+    "overruns": 1
+   }
+  }
+ },
+ "sameData": {
+  "messages": 300,
+  "avgEntities": 22.9,
+  "bin": {
+   "bytesPerSnapshot": 551,
+   "minBytes": 426,
+   "maxBytes": 709,
+   "downKBsAt30Hz": 16.15,
+   "encodeUs": 2.16,
+   "decodeUs": 1.92
+  },
+  "json": {
+   "bytesPerSnapshot": 3870,
+   "minBytes": 3005,
+   "maxBytes": 4947,
+   "downKBsAt30Hz": 113.37,
+   "encodeUs": 20.32,
+   "decodeUs": 10.89
+  }
+ }
+}

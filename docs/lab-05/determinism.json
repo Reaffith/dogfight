@@ -1,0 +1,47 @@
+{
+ "node": "v22.23.5",
+ "chromium": "157.0.8103.78",
+ "integrate1000": {
+  "node": "37695d33",
+  "chromium": "82575442",
+  "identical": false,
+  "positionDifferencePx": 2.2737367544323206e-13
+ },
+ "world5000": {
+  "node": "956f65ae",
+  "chromium": "3fd1da88",
+  "identical": false,
+  "firstDifferentTick": 36,
+  "ticksIdentical": 35
+ },
+ "math": {
+  "sin": {
+   "compared": 20000,
+   "differ": 658
+  },
+  "cos": {
+   "compared": 20000,
+   "differ": 665
+  },
+  "atan2": {
+   "compared": 20000,
+   "differ": 3508
+  },
+  "hypot": {
+   "compared": 20000,
+   "differ": 0
+  },
+  "sqrt": {
+   "compared": 20000,
+   "differ": 0
+  },
+  "exp": {
+   "compared": 20000,
+   "differ": 2016
+  },
+  "pow": {
+   "compared": 20000,
+   "differ": 1919
+  }
+ }
+}

@@ -1,0 +1,394 @@
+{
+ "type": "snapshot",
+ "tick": 420,
+ "ack": 421,
+ "players": [
+  {
+   "slot": 0,
+   "shipId": 174,
+   "score": 100,
+   "kills": 0,
+   "deaths": 1
+  },
+  {
+   "slot": 1,
+   "shipId": 7,
+   "score": 290,
+   "kills": 0,
+   "deaths": 0
+  },
+  {
+   "slot": 2,
+   "shipId": 178,
+   "score": 240,
+   "kills": 0,
+   "deaths": 1
+  },
+  {
+   "slot": 3,
+   "shipId": 9,
+   "score": 370,
+   "kills": 1,
+   "deaths": 0
+  }
+ ],
+ "entities": [
+  {
+   "id": 1,
+   "kind": "asteroid",
+   "x": 1119.1243896484375,
+   "y": 186.76025390625,
+   "angle": -2.9925,
+   "size": "large",
+   "hunter": false,
+   "shape": 57055
+  },
+  {
+   "id": 7,
+   "kind": "ship",
+   "x": 339.5939025878906,
+   "y": 528.680908203125,
+   "angle": -2.6125,
+   "vx": -255.34864807128906,
+   "vy": 168.86196899414062,
+   "slot": 1,
+   "hp": 35,
+   "thrust": false,
+   "invulnerable": false,
+   "cooldown": 0.252,
+   "shield": 0,
+   "rapid": 0,
+   "homing": 0
+  },
+  {
+   "id": 9,
+   "kind": "ship",
+   "x": 847.0369873046875,
+   "y": 179.56973266601562,
+   "angle": -3.103,
+   "vx": -245.13963317871094,
+   "vy": -241.2163848876953,
+   "slot": 3,
+   "hp": 30,
+   "thrust": false,
+   "invulnerable": false,
+   "cooldown": 0,
+   "shield": 0,
+   "rapid": 0,
+   "homing": 0
+  },
+  {
+   "id": 39,
+   "kind": "asteroid",
+   "x": 1403.124267578125,
+   "y": 456.2222595214844,
+   "angle": -2.1752,
+   "size": "medium",
+   "hunter": true,
+   "shape": 579531
+  },
+  {
+   "id": 68,
+   "kind": "pickup",
+   "x": 1075.2232666015625,
+   "y": 354.93426513671875,
+   "angle": 0,
+   "effect": "rapid",
+   "ttl": 5.1
+  },
+  {
+   "id": 105,
+   "kind": "asteroid",
+   "x": 1218.6917724609375,
+   "y": 101.9112548828125,
+   "angle": 2.1783,
+   "size": "small",
+   "hunter": false,
+   "shape": 608464
+  },
+  {
+   "id": 112,
+   "kind": "asteroid",
+   "x": 496.6859436035156,
+   "y": 99.91287994384766,
+   "angle": 0.5526,
+   "size": "medium",
+   "hunter": false,
+   "shape": 994070
+  },
+  {
+   "id": 113,
+   "kind": "asteroid",
+   "x": 1591.3726806640625,
+   "y": 212.8633270263672,
+   "angle": -0.3526,
+   "size": "medium",
+   "hunter": false,
+   "shape": 314142
+  },
+  {
+   "id": 133,
+   "kind": "asteroid",
+   "x": 732.4439086914062,
+   "y": 684.2965087890625,
+   "angle": -2.7222,
+   "size": "small",
+   "hunter": true,
+   "shape": 587297
+  },
+  {
+   "id": 134,
+   "kind": "asteroid",
+   "x": 1202.09765625,
+   "y": 222.78729248046875,
+   "angle": 0.459,
+   "size": "small",
+   "hunter": true,
+   "shape": 904316
+  },
+  {
+   "id": 140,
+   "kind": "asteroid",
+   "x": 789.5765380859375,
+   "y": 826.5230712890625,
+   "angle": -2.0691,
+   "size": "medium",
+   "hunter": false,
+   "shape": 240098
+  },
+  {
+   "id": 147,
+   "kind": "asteroid",
+   "x": 946.4019165039062,
+   "y": 461.1070251464844,
+   "angle": -2.6343,
+   "size": "small",
+   "hunter": false,
+   "shape": 630046
+  },
+  {
+   "id": 148,
+   "kind": "asteroid",
+   "x": 1082.00341796875,
+   "y": 125.73095703125,
+   "angle": 0.8469,
+   "size": "small",
+   "hunter": false,
+   "shape": 794858
+  },
+  {
+   "id": 158,
+   "kind": "asteroid",
+   "x": 790.1224365234375,
+   "y": 504.3051452636719,
+   "angle": 0.7602,
+   "size": "small",
+   "hunter": false,
+   "shape": 477456
+  },
+  {
+   "id": 159,
+   "kind": "asteroid",
+   "x": 1268.861572265625,
+   "y": 755.399658203125,
+   "angle": 2.9505,
+   "size": "small",
+   "hunter": false,
+   "shape": 900087
+  },
+  {
+   "id": 164,
+   "kind": "asteroid",
+   "x": 1035.0535888671875,
+   "y": 477.1176452636719,
+   "angle": -1.8496,
+   "size": "small",
+   "hunter": false,
+   "shape": 874186
+  },
+  {
+   "id": 173,
+   "kind": "bullet",
+   "x": 988.843994140625,
+   "y": 564.2696533203125,
+   "angle": -1.6912,
+   "vx": -84,
+   "vy": -694,
+   "owner": 3,
+   "homing": false,
+   "seq": 387
+  },
+  {
+   "id": 174,
+   "kind": "ship",
+   "x": 1494.7393798828125,
+   "y": 721.7269287109375,
+   "angle": -1.3134,
+   "vx": -65.18324279785156,
+   "vy": -211.781982421875,
+   "slot": 0,
+   "hp": 100,
+   "thrust": true,
+   "invulnerable": true,
+   "cooldown": 0.22,
+   "shield": 0,
+   "rapid": 0,
+   "homing": 0
+  },
+  {
+   "id": 175,
+   "kind": "bullet",
+   "x": 1491.4281005859375,
+   "y": 338.308837890625,
+   "angle": -1.6534,
+   "vx": -46,
+   "vy": -558,
+   "owner": 0,
+   "homing": false,
+   "seq": 396
+  },
+  {
+   "id": 176,
+   "kind": "bullet",
+   "x": 238.33978271484375,
+   "y": 35.630489349365234,
+   "angle": 2.1003,
+   "vx": -415,
+   "vy": 709,
+   "owner": 1,
+   "homing": false,
+   "seq": 397
+  },
+  {
+   "id": 177,
+   "kind": "bullet",
+   "x": 856.706298828125,
+   "y": 682.9801025390625,
+   "angle": -1.8121,
+   "vx": -198,
+   "vy": -805,
+   "owner": 3,
+   "homing": false,
+   "seq": 399
+  },
+  {
+   "id": 178,
+   "kind": "ship",
+   "x": 729.5072631835938,
+   "y": 108.5762939453125,
+   "angle": -1.1658,
+   "vx": 141.90365600585938,
+   "vy": -84.08824157714844,
+   "slot": 2,
+   "hp": 100,
+   "thrust": true,
+   "invulnerable": true,
+   "cooldown": 0.084,
+   "shield": 0,
+   "rapid": 0,
+   "homing": 0
+  },
+  {
+   "id": 179,
+   "kind": "bullet",
+   "x": 992.3054809570312,
+   "y": 44.262081146240234,
+   "angle": -0.2592,
+   "vx": 541,
+   "vy": -144,
+   "owner": 2,
+   "homing": false,
+   "seq": 404
+  },
+  {
+   "id": 180,
+   "kind": "bullet",
+   "x": 1404.96484375,
+   "y": 528.1898193359375,
+   "angle": -1.9934,
+   "vx": -272,
+   "vy": -606,
+   "owner": 0,
+   "homing": false,
+   "seq": 408
+  },
+  {
+   "id": 181,
+   "kind": "bullet",
+   "x": 113.45838928222656,
+   "y": 539.945556640625,
+   "angle": 2.8789,
+   "vx": -866,
+   "vy": 233,
+   "owner": 1,
+   "homing": false,
+   "seq": 409
+  },
+  {
+   "id": 182,
+   "kind": "bullet",
+   "x": 667.0508422851562,
+   "y": 143.9370574951172,
+   "angle": -2.7004,
+   "vx": -777,
+   "vy": -367,
+   "owner": 3,
+   "homing": false,
+   "seq": 411
+  },
+  {
+   "id": 183,
+   "kind": "bullet",
+   "x": 802.5720825195312,
+   "y": 59.60041809082031,
+   "angle": -0.5499,
+   "vx": 580,
+   "vy": -356,
+   "owner": 2,
+   "homing": false,
+   "seq": 416
+  },
+  {
+   "id": 184,
+   "kind": "bullet",
+   "x": 1500.4281005859375,
+   "y": 681.7578125,
+   "angle": -1.5566,
+   "vx": 11,
+   "vy": -758,
+   "owner": 0,
+   "homing": false,
+   "seq": 420
+  },
+  {
+   "id": 185,
+   "kind": "bullet",
+   "x": 320.60223388671875,
+   "y": 517.5761108398438,
+   "angle": -2.9887,
+   "vx": -739,
+   "vy": -114,
+   "owner": 1,
+   "homing": false,
+   "seq": 421
+  }
+ ],
+ "events": [
+  {
+   "tick": 419,
+   "x": 1500.0697021484375,
+   "y": 707.0140991210938,
+   "type": "fired",
+   "slot": 0,
+   "homing": false
+  },
+  {
+   "tick": 420,
+   "x": 320.60223388671875,
+   "y": 517.5761108398438,
+   "type": "fired",
+   "slot": 1,
+   "homing": false
+  }
+ ]
+}

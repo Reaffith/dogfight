@@ -2,51 +2,55 @@
 
 A real-time multiplayer arena for the browser, built lab by lab in the
 [JavaScript course](https://github.com/rmalkevy/Programming-Practice-Projects/blob/main/courses/javascript/README.md).
-Theme: spaceships in a wrap-around arena. After Lab 4 a Node server serves the game, the room API
-and a WebSocket: the lobby lists and creates real rooms, players in a room see each other and chat,
-every match is logged as NDJSON and can be streamed back. The match itself is still simulated in the
-browser against a bot (Lab 5 moves it to the server): sprites and sounds behind a real progress bar,
-shooting, collisions, explosions, respawn, score, pickups and homing missiles.
+Theme: spaceships in a wrap-around arena. Since Lab 5 the game is played on the server: two (up to
+eight) browsers join a room, send their inputs, and the Node server runs the one true simulation at
+30 Hz and sends back binary snapshots. Your own ship is predicted and reconciled, everyone else is
+interpolated 100 ms in the past, so it feels instant at 100 ms of round trip. The offline match against
+a bot from Labs 1–3 is still there ("Local" in the lobby).
 
-![The match: sprites from the sheets, the scoreboard with an active pickup, the loop stats](docs/lab-03/game.png)
+![Two windows in one room at 100 ± 30 ms round trip and 2 % packet loss, netgraph on (Lab 5)](docs/lab-05/dogfight.gif)
 
 ## Run it
 
 ```bash
 nvm use            # Node 22 (see .nvmrc)
-npm install        # both workspaces (client/, server/)
+npm install        # all three workspaces (shared/, client/, server/)
 npm run dev        # Node server on :8080 (node --watch) + Vite on http://localhost:5173
                    # (Vite proxies /api, /health and /ws to the server)
 
 npm run build && npm start   # production: http://localhost:8080, Node serves client/dist
 ```
 
-| Key       | Action                         |
-| --------- | ------------------------------ |
-| ← → / A D | turn                           |
-| ↑ / W     | thrust                         |
-| ↓ / S     | brake (gentle reverse thrust)  |
-| Space     | fire                           |
-| P         | pause the simulation           |
-| M         | mute / unmute                  |
-| H         | hide / show the HUD            |
-| Esc       | cancel loading / back to lobby |
-| Enter     | chat (in a server room)        |
+| Key       | Action                                                               |
+| --------- | -------------------------------------------------------------------- |
+| ← → / A D | turn                                                                 |
+| ↑ / W     | thrust                                                               |
+| ↓ / S     | brake (gentle reverse thrust)                                        |
+| Space     | fire                                                                 |
+| P         | pause the simulation                                                 |
+| M         | mute / unmute                                                        |
+| H         | hide / show the HUD                                                  |
+| Esc       | cancel loading / back to lobby                                       |
+| Enter     | chat (in a server room)                                              |
+| 1 / 2 / 3 | prediction / reconciliation / interpolation on–off (server room)     |
+| [ / ]     | interpolation delay −/+ one tick                                     |
+| L         | latency injector: off → 100 ms → 100 ± 30 ms, 2 % → 250 ± 50 ms, 5 % |
+| N         | netgraph on/off                                                      |
 
 Pickups: **S** shield (no damage for 6 s), **R** rapid fire (6 s), **H** homing bullets (8 s).
 Asteroids with a red outline hunt ships.
 
-| Script                        | What it does                                                    |
-| ----------------------------- | --------------------------------------------------------------- |
-| `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)  |
-| `npm test`                    | `node --test` in both workspaces: 79 client + 59 server tests   |
-| `npm run build` / `npm start` | build the client / start the server (serves the build on :8080) |
-| `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`      |
+| Script                        | What it does                                                       |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `npm run check`               | Biome: lint + format check (`npm run format` fixes formatting)     |
+| `npm test`                    | `node --test` in all workspaces: 21 shared + 81 client + 70 server |
+| `npm run build` / `npm start` | build the client / start the server (serves the build on :8080)    |
+| `npm run dev -w server`       | the server alone, restarted on change, reads `server/.env`         |
 
 The server is configured only through the environment (`server/.env.example` lists every variable with
 its default; `server/src/config.js` validates them all and refuses to start on a bad value):
 `PORT`, `HOST`, `LOG_DIR`, `STATIC_DIR`, `LOG_LEVEL`, `MAX_ROOMS`, `MAX_PLAYERS`, `MAX_PAYLOAD`,
-`MSG_RATE`, `MSG_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`, and two switches for
+`MSG_RATE`, `MSG_BURST`, `INPUT_RATE`, `INPUT_BURST`, `JOIN_TIMEOUT_MS`, `HEARTBEAT_MS`, `SLOW_CLIENT_BYTES`, and two switches for
 demonstrations — `DEMO_ENDPOINTS=1` (`/api/slow`, replay modes without backpressure) and `DEV_FAULTS=1`
 (the Lab 3 `/__dev/` fault routes).
 
@@ -54,12 +58,21 @@ URL flags: `?seed=N` (world seed), `?autostart` (skip the lobby), `?sandbox` (La
 arena), `?thisbug` (Lab 2 demo), `?fault=404|spa|timeout|abort|badjson|flaky`, `?latency=MS`,
 `?sequential`, `?lobbyFault=slow|500` (Lab 3 failure gallery: dev/preview server, or the Node server
 with `DEV_FAULTS=1`), `?jank=100`,
-`?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments).
+`?scheduler=interval`, `?timestep=variable`, `?probe` (Lab 1 experiments). Lab 5, server rooms:
+`?codec=json`, `?lag=100&jitter=30&drop=2` (the latency injector), `?predict=0`, `?reconcile=0`,
+`?interp=0`, `?delay=N` (interpolation delay in ticks), `?nondet` (Math.random() in the client's
+integrate).
 
 ## Layout
 
 ```
-package.json               npm workspaces: client, server
+package.json               npm workspaces: shared, client, server
+shared/                    code both runtimes run — no DOM, no node: built-ins (Lab 5)
+  src/sim/                 the deterministic simulation (moved from client/), arenas.js
+  src/protocol/            protocol v1 constants: tick rate, close codes, enums, packed buttons
+  src/codec/               binary.js (the DataView format and its spec), json.js, index.js
+  src/net/                 snapshot.js, prediction.js, interpolate.js, hash.js, scripted.js
+  test/  tools/            codec/prediction/determinism tests; Lab 5 console experiments
 scripts/dev.js             npm run dev: server + Vite side by side, one Ctrl+C stops both
 client/                    the browser game (paths in the Lab 1–3 sections below are relative to client/)
   index.html               <canvas> + lobby/chat overlays + <script type="module" src="/src/main.js">
@@ -68,11 +81,12 @@ client/                    the browser game (paths in the Lab 1–3 sections bel
     main.js                wires everything, starts the loop
     loop.js                createLoop({ step, simulate, render }) — rAF + clamped accumulator
     input.js               createInput(target) — closure over key state; readControls()
-    sim/                   the simulation: no DOM, no Math.random, no clock (entities, world, rules, …)
     assets/                loader.js (fetchOk, postJson, withRetry, loadAll), assets.js
     audio/ ui/ render/     Web Audio, HUD + chat view, canvas drawing
     lobby/                 lobby.js (class Lobby extends EventTarget: list, create, join), lobby-view.js
-    net/                   connection.js (reconnecting WebSocket with a send queue), protocol.js
+    net/                   connection.js (reconnecting WebSocket), net-game.js (prediction,
+                           reconciliation, interpolation; looks like a World to the renderer)
+    render/netgraph.js     the Lab 5 instrument
     dev/                   URL flags, measurement probe, fault injection
   public/assets/           manifest, sprite sheets + atlases, sounds, arenas
   test/ tools/             node:test suites; browser measurements, asset generator
@@ -87,7 +101,9 @@ server/
     rooms.js               class Room extends EventEmitter; class RoomManager
     protocol.js            protocol v0: schemas, validation, close codes
     ws.js                  connection lifecycle: join timeout, validation, rate limit, heartbeat,
-                           roster/chat broadcast, slow-client policy
+                           roster/chat broadcast, slow-client policy, the room's match
+    match.js               the authoritative game of one room: 30 Hz, inputs → step → snapshots
+    netsim.js              latency injector: lag, jitter and loss per connection
     ratelimit.js logger.js dev-faults.js
     log/matchlog.js        object-mode Transform → NDJSON, pipeline() to disk
     log/replay.js          async generator over a match log; replay list
@@ -872,3 +888,220 @@ or after `close()`.
   in a server a `throw` in a callback is the end of the process.
 - The server can't trust the client, even our own: a version number, a schema, a size cap, a rate and
   a close code for each violation make it obvious what went wrong on which side.
+
+---
+
+## Lab 5 — The Server Runs the Game: Prediction, Reconciliation, and a Binary Protocol
+
+### What I built
+
+**shared/ — one simulation for two runtimes.** A third workspace, `@dogfight/shared`, holds everything
+both sides run: the simulation (moved from `client/src/sim` with `git mv`), the arena definitions,
+protocol v1 constants, both codecs, and the pure netcode functions (snapshot builder, prediction,
+reconciliation, interpolation). A test reads every file in it and fails on an import that is not a
+relative path, on any DOM or Node global, and on `Math.random`, `Date.now` or `performance.now` in
+`sim/`. Entity ids now come from each world's own counter (they were a process-wide static counter):
+they depend only on what happened in that world, and they fit the snapshot's u16 (wrapping, skipping
+ids still alive).
+
+**The server runs the match** (`server/src/match.js`). Each room gets a `Match` while anyone is in it:
+30 ticks/s, each tick = one input per player → `world.step(1/30)` → one snapshot per player with
+`ack`, the last input seq applied for that player. The tick is scheduled against an absolute target
+(`next += 1000/30; setTimeout(tick, next − now)`), not `setInterval`; tick duration and timer jitter
+are in `GET /api/stats`. Clients send **inputs, never positions**: `{ seq, turn, thrust, brake, fire }`,
+validated (turn ∈ {−1, 0, 1}, booleans, nothing else), one input = one step, a queue of at most 16
+(a client cannot bank inputs and play two per tick), its own token bucket (45/s).
+
+Two decisions make the server apply every input **exactly once, in order**, whatever the network
+does — which is what the client predicts:
+
+- a tick with no input from a player does not step that ship at all (`controls.HOLD`) instead of
+  repeating the last input (repeating would apply an input twice, and the client would be corrected
+  by a whole step every time jitter delayed a packet);
+- when jitter delivers inputs in a clump, the ones beyond two are applied to that ship at once
+  (motion and weapon, no collisions), so the backlog — added latency — stays at one or two ticks.
+
+A server test feeds 40 inputs with gaps and clumps and checks that the ship ends **bit for bit**
+where the client's prediction put it.
+
+**The latency injector** (`server/src/netsim.js`) sits on each connection's receive and send paths:
+`lag` (added round trip, half each way), `jitter` (± on the round trip), `drop` (% of inputs and
+snapshots thrown away — control messages are reliable, as on TCP). One queue per direction keeps
+order, as a WebSocket would. Set from the URL (`?lag=100&jitter=30&drop=2`) or live with key L. Each
+input message carries every unacknowledged input, so a lost one costs nothing; each snapshot repeats
+the events of the last 3 ticks, so a lost snapshot loses no explosion.
+
+**The client** (`client/src/net/net-game.js`):
+
+- _Prediction:_ the local ship moves at once, with the shared `integrate()` — the same function the
+  server's `Ship.update` calls (a test steps a real `World` and `predictStep` side by side for 400
+  steps: identical to the last bit, shots included).
+- _Reconciliation:_ on every snapshot, reset the ship to the server's state, drop inputs ≤ `ack`,
+  replay the rest; the difference to the old prediction is the _correction_. Under 120 px it is
+  smoothed away (exponential, τ = 50 ms, gone in ~100 ms); more than that (a respawn) is a snap.
+- _Interpolation:_ everything else is drawn 100 ms in the past, between the two snapshots around
+  `serverTick − delay`. The server's tick is estimated from the least-delayed snapshot of the last 2 s.
+  An entity that exists only in the newer snapshot is not drawn yet; one that exists only in the
+  older one stays where it was.
+- _Bullets:_ my shot appears at once (same muzzle position and velocity as `Ship.fire`); the server's
+  bullet replaces it when a snapshot carries it (matched by the firing input's seq). My bullets are
+  drawn in my present (moved forward by the inputs the server hasn't seen yet), everyone else's in
+  the past. Events of other players (explosions, sounds) fire when the interpolated picture reaches
+  their tick, so the explosion appears where the ship is drawn.
+- `NetGame` looks like a `World` to the renderer, the HUD and the sound system — they did not change.
+
+The **netgraph** (top right, key N) shows RTT (ping/pong every second), snapshot age, render delay,
+bytes in/out per second, pending inputs, the last and max correction, the interpolation delay and how
+often it ran out of snapshots, the injected lag/jitter/loss, the three switches, and 5-s sparklines of
+RTT and corrections.
+
+| Netgraph, prediction off, 100 ms                         | Netgraph, prediction on, 100 ms                    |
+| -------------------------------------------------------- | -------------------------------------------------- |
+| ![no prediction](docs/lab-05/netgraph-no-prediction.png) | ![prediction](docs/lab-05/netgraph-prediction.png) |
+
+### Binary protocol
+
+The format is specified in a comment at the top of `shared/src/codec/binary.js`, before the code:
+**little-endian everywhere**, byte 0 = frame type, byte 1 = format version (anything but 1 is
+rejected); INPUT = u32 first seq + u8 count + one byte per input (3 buttons + 2 bits of turn); SNAPSHOT =
+u32 tick, u32 ack, counts, 11 bytes per player, 13 bytes common to every entity (u16 id, u8 kind,
+f32 x, f32 y, **i16 angle in 1/10 000 rad**) + 15/8/5/2 bytes for ship/bullet/asteroid/pickup, 13–16
+bytes per event. Times (cooldown, effects, pickup lifetime) are rounded _up_, so a running cooldown
+never decodes as zero. The decoder checks every length, enum and the version, and requires the frame
+to end exactly where the spec says: random bytes, every truncation of a valid frame, a wrong version
+and trailing bytes are all a `CodecError`, never a crash (and on the server, a close with 4002). The
+binary snapshot is encoded once per tick and only the 4-byte ack is patched per client. JSON stays
+behind `?codec=json`.
+
+`node server/tools/codec-bench.js` — 4 players in one room, 30 Hz, 12 s per codec, plus both codecs on
+the same 300 recorded snapshots (23 entities on average):
+
+| Codec             | Bytes/snapshot | KB/s per client (down) | KB/s per client (up) | Encode + decode, µs |
+| ----------------- | -------------: | ---------------------: | -------------------: | ------------------: |
+| JSON              |          3 870 |                  138.1 |                 5.89 |  20.3 + 10.9 = 31.2 |
+| Binary (DataView) |            551 |                   16.0 |                 0.30 |     2.2 + 1.9 = 4.1 |
+
+Bytes and µs are from the same 300 messages; KB/s are measured on the live connections (the JSON run
+had a few more entities). Binary is 7× smaller downstream, 20× upstream (an input message with three unacknowledged inputs is
+10 bytes instead of ≈ 200 characters), and 7.6× cheaper to encode and decode. Round-trip tests: 300 random snapshots
+through the binary codec, every field within its quantization (angle ±0.00005 rad, cooldown +4 ms,
+effects +0.1 s, bullet velocity ±0.5 px/s), and the encoded length equal to the spec's formula.
+
+### Measurements
+
+**Input → screen** (`node client/tools/net-demo.js … latency`, 10 key presses, 100 ms injected):
+
+|                                                         | median |    min–max |
+| ------------------------------------------------------- | -----: | ---------: |
+| prediction off (the ship moves when a snapshot says so) | 229 ms | 227–231 ms |
+| prediction on                                           |  31 ms |   30–45 ms |
+
+Without prediction the turn shows up after the round trip (101 ms) plus waiting for the next client
+step, the next server tick and one or two inputs already queued on the server; with prediction it
+shows up at the next 1/30 s step.
+
+**Corrections** (`… corrections`, 15 s of flying with an autopilot at 100 ± 30 ms, 2 % loss):
+
+![Corrections per snapshot on a log scale: ~0.0001 px with the shared integrate, 0.01–0.4 px with Math.random(), 1–10 px without reconciliation](docs/lab-05/corrections.png)
+
+|                                                    |       p50 |       p99 |                     max |
+| -------------------------------------------------- | --------: | --------: | ----------------------: |
+| shared `integrate()`                               | 0.0000 px | 0.0003 px | 15.8 px (one collision) |
+| `Math.random()` in `integrate()` (`?nondet`)       |  0.037 px |   0.44 px |                 16.7 px |
+| prediction without reconciliation (`?reconcile=0`) |  0.094 px |   11.1 px |                 20.5 px |
+
+In open space the corrections are float32 rounding (positions travel as f32); they spike only when the
+server knows something the client didn't predict — a bounce off an asteroid. With a random factor in
+thrust and drag the predicted ship drifts away from the server's a little every step, and every
+snapshot pulls it back: corrections two to three orders of magnitude larger, a constant shimmer. Without reconciliation
+the ship jumps back by a round trip on every snapshot (rubber-banding). Screenshots:
+`docs/lab-05/netgraph-mathRandom.png`, `netgraph-noReconciliation.png`.
+
+**Interpolation delay** (`… delay`, Asteroid Belt, 100 ± 30 ms, 2 % loss, 8 s per setting):
+
+![Share of frames with no newer snapshot: 100 % at 0 ticks, 59 % at 1, 11 % at 2, 0.4 % at 3, 0 at 4 and 5](docs/lab-05/interp-delay.png)
+
+### Determinism — what I found
+
+- **Same engine:** the scripted match (two players, 1000 ticks, shooting, collisions) gives the same
+  hash every run (`22f7cef2`); one `Math.random()` per step and two runs disagree (`b668f1bd` vs
+  `60833771`).
+- **Node 22 vs Chromium 157** (`node client/tools/determinism-browser.js`): the hashes are **not**
+  identical. They agree for 35 ticks; at tick 36 a bullet's heading differs in the last bit — it comes
+  from `Math.atan2`. On 20 000 arguments each, `Math.sin` differs in 658 results, `Math.cos` in 665,
+  `atan2` in 3 508, `exp` 2 016, `pow` 1 919; `sqrt` and `hypot` never. The two engines are different
+  V8 versions and their transcendental functions are not bit-identical. For the ship physics alone the
+  effect after 1000 steps is 2.3·10⁻¹³ px.
+- **Why the game doesn't care:** the server is the only authority. The client predicts just its own
+  ship for a few steps and is corrected 30 times a second; a 10⁻¹³ px disagreement disappears under
+  the f32 quantization of the snapshot. A deterministic-lockstep game (Age of Empires) could not
+  live with it — it would need fixed-point math or its own sin/cos.
+- **The id bug:** with the Lab 2 process-wide id counter, a match's entity ids depended on how many
+  entities the process had created before — fine for one local game, wrong for a server running
+  many matches (and the ids outgrew the u16 of the snapshot). Ids are now per world.
+
+### Netcode write-up
+
+**Three problems.** _Latency:_ the truth is a round trip away. The design hides it twice — my own ship
+is predicted (the turn shows in 31 ms instead of 229 ms at 100 ms RTT) and reconciled (corrections
+~0 in open space), and other ships are interpolated, so they move smoothly 100 ms in the past instead
+of jumping 30 times a second. _Consistency:_ every client sees the server's world; the simulation is
+shared and deterministic, the server applies each input exactly once and in order (HOLD and catch-up
+above), so prediction and server agree to the last bit until something the client can't know about
+happens. _Cheating:_ the client sends only buttons; positions, hits, cooldowns and scores are computed on
+the server. A modified client can't teleport (there is no position to send), can't fire faster (the
+cooldown is server-side), can't move faster (one input = one step, extra inputs are dropped), and a
+malformed frame closes its connection.
+
+**What the netgraph showed.** Without prediction, at 100 ms the ship reacts after ~230 ms and moves in
+30 Hz steps; it feels like steering through mud. With prediction it reacts at once; the correction
+line sits at zero and twitches only on collisions. With `?nondet` the correction line never goes quiet.
+
+**The interpolation delay: 3 ticks (100 ms).** At 100 ± 30 ms with 2 % loss, 2 ticks still left 11 % of
+frames with no newer snapshot (the picture stalls), 3 ticks left 0.4 %, 4 ticks none. 3 ticks is the
+smallest delay that is smooth for the conditions I aim at; the cost is that everyone else is seen
+100 ms late, which makes hitting a moving ship harder — lag compensation (Stretch) would fix the
+hits. The delay is adjustable live with `[` and `]`.
+
+### Console experiments
+
+`node shared/tools/lab5-experiments.js` (results in `docs/lab-05/experiments.json`):
+
+- `setFloat32(0, 1.5, true)` → bytes `00 00 C0 3F`; with `false` → `3F C0 00 00`: the same number, the
+  bytes reversed.
+- `new Uint16Array(new Uint8Array([1, 0, 0, 1]).buffer)` → `[1, 256]` on this little-endian CPU
+  (`01 00` = 1, `00 01` = 256); a big-endian CPU would give `[256, 1]`. Typed arrays use the platform's
+  order — fine in memory, wrong for a wire format, hence DataView with an explicit `littleEndian`.
+- 8 ships: JSON 345 bytes, the DataView layout 112 bytes.
+- `setInterval(tick, 1000/30)` for 5 s: mean interval 33.15 ms instead of 33.33 — the schedule ran
+  28 ms ahead after 150 ticks (≈ 20 s an hour). The absolute-target `setTimeout`: mean 33.333 ms,
+  drift 0.0 ms, with or without 12 ms of work per tick. The server's own ticks: p50 0.09 ms late,
+  p99 1.1 ms; a tick takes 0.3 ms (p99 1.2 ms) with 4 players.
+
+### Tests
+
+`npm test`: 172 tests. New in `shared/` (21): the purity scan, determinism (same hash twice, different
+with `Math.random`, per-world u16 ids), `predictStep` = `Ship.update` bit for bit, reconcile, HOLD,
+the codec properties (300 random snapshots, every button combination, 2 000 random garbage buffers,
+every truncation, version, trailing bytes, `byteOffset`), JSON input validation, snapshot building.
+Server (+11): slots and per-client ack, inputs with gaps and clumps ending exactly at the predicted
+position, the input cap, events repeated for 3 ticks, JSON and binary clients in one match, the 30 Hz
+timer, the latency injector (order kept under jitter, loss rate), and over a real WebSocket: binary
+input → snapshot ack, ping/pong, netsim, `?codec=json`, a garbled frame → 4002. Client (+3): `NetGame`
+against a miniature server with 3 ticks of delay each way — corrections < 0.01 px with the shared
+integrate, > 0.1 px with `Math.random()` in it — and interpolation in the past.
+
+### What I learned
+
+- The authoritative server turns cheating and disagreement into non-problems and leaves exactly one
+  hard problem, latency — and prediction, reconciliation and interpolation each hide a different
+  part of it.
+- Prediction works only as far as the simulation is deterministic, and "deterministic" has levels:
+  same engine is exact, two engines differ in the last bit of `sin`; the server-authoritative design
+  is what makes that harmless.
+- The server has to apply inputs the way the client predicts them, not just "roughly in time":
+  holding a ship on a missing input instead of repeating the last one is the difference between
+  corrections of 0 and corrections of a whole step.
+- Binary encoding is less about clever tricks than about writing the spec first: once the layout,
+  byte order, quantization and version are written down, the encoder and the decoder are boring —
+  and the decoder can reject everything else.

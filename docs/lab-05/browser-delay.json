@@ -1,0 +1,40 @@
+{
+ "delay": [
+  {
+   "ticks": 0,
+   "delayMs": 0,
+   "starvedPct": 100,
+   "frames": 481
+  },
+  {
+   "ticks": 1,
+   "delayMs": 33,
+   "starvedPct": 59.08,
+   "frames": 479
+  },
+  {
+   "ticks": 2,
+   "delayMs": 67,
+   "starvedPct": 11.27,
+   "frames": 479
+  },
+  {
+   "ticks": 3,
+   "delayMs": 100,
+   "starvedPct": 0.42,
+   "frames": 480
+  },
+  {
+   "ticks": 4,
+   "delayMs": 133,
+   "starvedPct": 0,
+   "frames": 481
+  },
+  {
+   "ticks": 5,
+   "delayMs": 167,
+   "starvedPct": 0,
+   "frames": 481
+  }
+ ]
+}
