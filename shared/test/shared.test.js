@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import { CODECS, CodecError, SIZE, snapshotSize } from "../src/codec/index.ts";
 import { worldHash } from "../src/net/hash.ts";
 import { lerpEntity, SnapshotBuffer } from "../src/net/interpolate.ts";

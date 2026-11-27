@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
 import { CLOSE } from "@dogfight/shared/protocol/protocol.ts";
+import { afterAll as after, beforeAll as before, describe, test } from "vitest";
 import { WebSocket } from "ws";
-import { joined, sleep, startTestServer, wsClient } from "./helpers.js";
+import { joined, sleep, startTestServer, wsClient } from "./helpers.ts";
 
 describe("WebSocket: rooms, roster, chat", () => {
   let app;

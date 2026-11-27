@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Asteroid } from "@dogfight/shared/sim/asteroid.ts";
 import { Bullet } from "@dogfight/shared/sim/bullet.ts";
 import { IDLE } from "@dogfight/shared/sim/controls.ts";
@@ -8,6 +7,7 @@ import { Pickup } from "@dogfight/shared/sim/pickup.ts";
 import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import { Ship } from "@dogfight/shared/sim/ship.ts";
 import { World } from "@dogfight/shared/sim/world.ts";
+import { test } from "vitest";
 
 function setup() {
   const world = new World();

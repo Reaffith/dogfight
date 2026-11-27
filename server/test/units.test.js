@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { describe, test } from "node:test";
 import {
   CLOSE,
   encodeMessage,
   LIMITS,
   parseClientMessage,
 } from "@dogfight/shared/protocol/protocol.ts";
+import { describe, test } from "vitest";
 import { ConfigError, loadConfig } from "../src/config.ts";
 import { TokenBucket } from "../src/ratelimit.ts";
 import { safeJoin } from "../src/static.ts";

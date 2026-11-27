@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll as after, beforeAll as before, describe, test } from "vitest";
 import { createLogger } from "../src/logger.ts";
-import { joined, rawRequest, sleep, startTestServer } from "./helpers.js";
+import { joined, rawRequest, sleep, startTestServer } from "./helpers.ts";
 
 describe("HTTP: static files", () => {
   let app;

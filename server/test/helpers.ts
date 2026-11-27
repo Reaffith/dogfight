@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { type OutgoingHttpHeaders, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CODECS } from "@dogfight/shared/codec/index.ts";
-import { WebSocket } from "ws";
+import { type ClientOptions, WebSocket } from "ws";
 import { loadConfig } from "../src/config.ts";
 import { startServer } from "../src/index.ts";
-import { silentLogger } from "../src/logger.ts";
+import { type Logger, silentLogger } from "../src/logger.ts";
 
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * A throwaway directory tree: public/ is the static root, secret.txt sits next to it (the
@@ -31,7 +31,10 @@ export function makeTree() {
 }
 
 /** Starts a real server on a random port with test-friendly settings; `env` overrides them. */
-export async function startTestServer(env = {}, { log = silentLogger } = {}) {
+export async function startTestServer(
+  env: Record<string, string> = {},
+  { log = silentLogger }: { log?: Logger } = {},
+) {
   const tree = makeTree();
   const config = loadConfig({
     PORT: "0",
@@ -45,12 +48,26 @@ export async function startTestServer(env = {}, { log = silentLogger } = {}) {
   return { ...app, config, tree, wsUrl: `ws://127.0.0.1:${app.port}/ws` };
 }
 
+export interface RawResponse {
+  status: number | undefined;
+  headers: Record<string, string | string[] | undefined>;
+  body: Buffer;
+}
+
 /** An HTTP request whose path is sent exactly as given — fetch() would normalise "../" away. */
-export function rawRequest(port, path, { method = "GET", headers = {}, body } = {}) {
+export function rawRequest(
+  port: number,
+  path: string,
+  {
+    method = "GET",
+    headers = {},
+    body,
+  }: { method?: string; headers?: OutgoingHttpHeaders; body?: string | Buffer } = {},
+): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
-      const chunks = [];
-      res.on("data", (c) => chunks.push(c));
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () =>
         resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }),
       );
@@ -60,27 +77,43 @@ export function rawRequest(port, path, { method = "GET", headers = {}, body } = 
   });
 }
 
+/** Anything a test client receives: a parsed JSON message or a decoded snapshot. Loosely typed on purpose. */
+export type Received = { type: string } & Record<string, unknown>;
+
+export interface TestClient {
+  readonly socket: WebSocket;
+  readonly opened: Promise<void>;
+  readonly closed: Promise<{ code: number; reason: string }>;
+  readonly inbox: Received[];
+  welcome: Received | null;
+  send(msg: string | Record<string, unknown>): void;
+  next(type: string, timeoutMs?: number): Promise<Received>;
+}
+
 /**
  * A test WebSocket client: messages (JSON, or decoded binary snapshots) land in an inbox; `next(type)` waits for the next one of that
  * type. `closed` resolves with { code, reason }.
  */
-export function wsClient(url, options) {
+export function wsClient(url: string, options?: ClientOptions): TestClient {
   const socket = new WebSocket(url, options);
-  const inbox = [];
-  const waiters = [];
+  const inbox: Received[] = [];
+  const waiters: Array<{ type: string; resolve: (m: Received) => void }> = [];
   socket.on("error", () => {}); // the tests look at close codes, not at errors
   socket.on("message", (data, isBinary) => {
     // binary frames are snapshots (Lab 5); everything else is JSON
-    const msg = isBinary ? CODECS.bin.decodeSnapshot(data) : JSON.parse(data.toString());
+    const msg: Received = isBinary
+      ? { ...CODECS.bin.decodeSnapshot(data) }
+      : JSON.parse(String(data));
     const i = waiters.findIndex((w) => w.type === msg.type);
-    if (i >= 0) waiters.splice(i, 1)[0].resolve(msg);
+    const waiter = i >= 0 ? waiters.splice(i, 1)[0] : undefined;
+    if (waiter) waiter.resolve(msg);
     else inbox.push(msg);
   });
-  const closed = new Promise((resolve) =>
+  const closed = new Promise<{ code: number; reason: string }>((resolve) =>
     socket.on("close", (code, reason) => resolve({ code, reason: reason.toString() })),
   );
-  const opened = new Promise((resolve, reject) => {
-    socket.once("open", resolve);
+  const opened = new Promise<void>((resolve, reject) => {
+    socket.once("open", () => resolve());
     socket.once("unexpected-response", (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
   });
   return {
@@ -88,12 +121,14 @@ export function wsClient(url, options) {
     opened,
     closed,
     inbox,
-    send(msg) {
+    welcome: null,
+    send(msg: string | Record<string, unknown>) {
       socket.send(typeof msg === "string" ? msg : JSON.stringify({ v: 1, ...msg }));
     },
-    next(type, timeoutMs = 2000) {
+    next(type: string, timeoutMs = 2000): Promise<Received> {
       const i = inbox.findIndex((m) => m.type === type);
-      if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]);
+      const found = i >= 0 ? inbox.splice(i, 1)[0] : undefined;
+      if (found) return Promise.resolve(found);
       return new Promise((resolve, reject) => {
         const timer = setTimeout(
           () => reject(new Error(`no "${type}" in ${timeoutMs} ms`)),
@@ -112,7 +147,7 @@ export function wsClient(url, options) {
 }
 
 /** Connects, joins `room` as `name`, and returns the client once "welcome" has arrived. */
-export async function joined(url, room, name) {
+export async function joined(url: string, room: string, name: string) {
   const c = wsClient(url);
   await c.opened;
   c.send({ type: "join", room, name });

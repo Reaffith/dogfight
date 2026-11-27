@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Asteroid } from "@dogfight/shared/sim/asteroid.ts";
 import { botControls } from "@dogfight/shared/sim/bot.ts";
 import { circlesOverlap, findCollisionsNaive } from "@dogfight/shared/sim/collision.ts";
@@ -8,6 +7,7 @@ import { Entity } from "@dogfight/shared/sim/entity.ts";
 import { createGame } from "@dogfight/shared/sim/game.ts";
 import { addPlayer, RESPAWN_DELAY, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import { World } from "@dogfight/shared/sim/world.ts";
+import { test } from "vitest";
 import { snapshot } from "../tools/fake-display.js";
 
 /** Entity is abstract since Lab 6 (each subclass names its kind): tests make ad-hoc kinds this way. */

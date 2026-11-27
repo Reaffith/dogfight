@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
-  "include": ["scripts"]
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["scripts", "e2e", "vitest.config.ts", "playwright.config.ts"]
 }

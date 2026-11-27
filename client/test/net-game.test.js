@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Bus } from "@dogfight/shared/bus.ts";
 import { CODECS } from "@dogfight/shared/codec/index.ts";
 import { buildSnapshot } from "@dogfight/shared/net/snapshot.ts";
@@ -8,6 +7,7 @@ import { ARENAS } from "@dogfight/shared/sim/arenas.ts";
 import { HOLD } from "@dogfight/shared/sim/controls.ts";
 import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import { World } from "@dogfight/shared/sim/world.ts";
+import { test } from "vitest";
 import { NetGame } from "../src/net/net-game.ts";
 
 /** A Connection stand-in: records what the client sends, lets the test push messages to it. */

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Asteroid } from "@dogfight/shared/sim/asteroid.ts";
 import { IDLE } from "@dogfight/shared/sim/controls.ts";
 import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import { World } from "@dogfight/shared/sim/world.ts";
+import { test } from "vitest";
 import { Lobby } from "../src/lobby/lobby.ts";
 import { attachHud } from "../src/ui/hud.ts";
 

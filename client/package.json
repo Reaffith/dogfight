@@ -1,6 +1,6 @@
 {
   "name": "@dogfight/client",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "test": "node --test"
+    "test": "vitest run"
   },
   "devDependencies": {
     "vite": "^8.3.6"

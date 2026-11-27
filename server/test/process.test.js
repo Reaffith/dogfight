@@ -4,8 +4,8 @@ import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { describe, test } from "node:test";
-import { joined, makeTree, sleep } from "./helpers.js";
+import { describe, test } from "vitest";
+import { joined, makeTree, sleep } from "./helpers.ts";
 
 const MAIN = join(import.meta.dirname, "..", "src", "main.ts");
 
@@ -109,6 +109,10 @@ describe("the server process", () => {
       };
       const calm = await rtt();
       await fetch(`${srv.url}/health?reset`);
+      // After reset() the histogram's first sample only sets its baseline: a block that starts
+      // before the next 10 ms sample is lost. Flaky 1 run in 5 (Lab 7 found it under Vitest; the
+      // Lab 5 code does the same) — so give it a few samples first.
+      await sleep(50);
       const slow = fetch(`${srv.url}/api/slow?ms=300`);
       await sleep(30);
       const blocked = await rtt();
