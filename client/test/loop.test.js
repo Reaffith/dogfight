@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLoop } from "../src/loop.js";
+import { createLoop } from "../src/loop.ts";
 import { runOnFakeDisplay, snapshot } from "../tools/fake-display.js";
 
 const RATES = [30, 60, 75, 120, 144, 240];

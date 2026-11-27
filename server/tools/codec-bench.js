@@ -13,11 +13,11 @@ import { once } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { CODECS } from "@dogfight/shared/codec/index.js";
-import { PROTOCOL_VERSION } from "@dogfight/shared/protocol/protocol.js";
+import { CODECS } from "@dogfight/shared/codec/index.ts";
+import { PROTOCOL_VERSION } from "@dogfight/shared/protocol/protocol.ts";
 import { WebSocket } from "ws";
 
-const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
+const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const OUT = new URL("../../docs/lab-05/", import.meta.url);
 const SECONDS = 12;
 const PLAYERS = 4;

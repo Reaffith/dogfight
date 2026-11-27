@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { CODECS } from "@dogfight/shared/codec/index.js";
-import { predictStep, shipState } from "@dogfight/shared/net/prediction.js";
-import { CLOSE, PROTOCOL_VERSION, TICK_DT } from "@dogfight/shared/protocol/protocol.js";
-import { ARENAS } from "@dogfight/shared/sim/arenas.js";
-import { Match } from "../src/match.js";
-import { NetSim } from "../src/netsim.js";
+import { CODECS } from "@dogfight/shared/codec/index.ts";
+import { predictStep, shipState } from "@dogfight/shared/net/prediction.ts";
+import { CLOSE, PROTOCOL_VERSION, TICK_DT } from "@dogfight/shared/protocol/protocol.ts";
+import { ARENAS } from "@dogfight/shared/sim/arenas.ts";
+import { Match } from "../src/match.ts";
+import { NetSim } from "../src/netsim.ts";
 import { joined, sleep, startTestServer, wsClient } from "./helpers.js";
 
 const input = (o = {}) => ({ turn: 0, thrust: false, brake: false, fire: false, ...o });

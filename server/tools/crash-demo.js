@@ -118,7 +118,7 @@ await scenario("A: no error listener + unmasked frame", [here("crash-server.js")
 await scenario("B: async handler without try/catch + GET /boom", [here("crash-server.js")], boom);
 await scenario("C1: fixed + unmasked frame", [here("crash-server.js"), "--fixed"], unmaskedFrame);
 await scenario("C2: fixed + GET /boom", [here("crash-server.js"), "--fixed"], boom);
-await scenario("D: the game server + unmasked frame", [here("../src/main.js")], unmaskedFrame, {
+await scenario("D: the game server + unmasked frame", [here("../src/main.ts")], unmaskedFrame, {
   join: "Ann",
 });
 

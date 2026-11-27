@@ -1,14 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
-import { botControls } from "@dogfight/shared/sim/bot.js";
-import { circlesOverlap, findCollisionsNaive } from "@dogfight/shared/sim/collision.js";
-import { IDLE } from "@dogfight/shared/sim/controls.js";
-import { Entity } from "@dogfight/shared/sim/entity.js";
-import { createGame } from "@dogfight/shared/sim/game.js";
-import { addPlayer, RESPAWN_DELAY, spawnShipFor } from "@dogfight/shared/sim/players.js";
-import { World } from "@dogfight/shared/sim/world.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.ts";
+import { botControls } from "@dogfight/shared/sim/bot.ts";
+import { circlesOverlap, findCollisionsNaive } from "@dogfight/shared/sim/collision.ts";
+import { IDLE } from "@dogfight/shared/sim/controls.ts";
+import { Entity } from "@dogfight/shared/sim/entity.ts";
+import { createGame } from "@dogfight/shared/sim/game.ts";
+import { addPlayer, RESPAWN_DELAY, spawnShipFor } from "@dogfight/shared/sim/players.ts";
+import { World } from "@dogfight/shared/sim/world.ts";
 import { snapshot } from "../tools/fake-display.js";
+
+/** Entity is abstract since Lab 6 (each subclass names its kind): tests make ad-hoc kinds this way. */
+class Thing extends Entity {
+  constructor(kind, options = {}) {
+    super(options);
+    this.kind = kind;
+  }
+}
+const thing = (kind, options) => new Thing(kind, options);
 
 const DT = 1 / 60;
 const run = (world, seconds, inputs = new Map()) => {
@@ -18,8 +27,8 @@ const run = (world, seconds, inputs = new Map()) => {
 
 test("World is a Map underneath: spawn, get, size, iteration in insertion order", () => {
   const w = new World();
-  const a = w.spawn(new Entity({ kind: "rock", radius: 5 }));
-  const b = w.spawn(new Entity({ kind: "dust" }));
+  const a = w.spawn(thing("rock", { radius: 5 }));
+  const b = w.spawn(thing("dust"));
   assert.equal(w.size, 2);
   assert.equal(w.get(a.id), a);
   assert.deepEqual([...w], [a, b]);
@@ -28,7 +37,7 @@ test("World is a Map underneath: spawn, get, size, iteration in insertion order"
 
 test("ofKind is a lazy generator", () => {
   const w = new World();
-  for (let i = 0; i < 5; i++) w.spawn(new Entity({ kind: i % 2 ? "b" : "a" }));
+  for (let i = 0; i < 5; i++) w.spawn(thing(i % 2 ? "b" : "a"));
   const it = w.ofKind("a");
   assert.equal(typeof it.next, "function");
   assert.equal([...w.ofKind("a")].length, 3);
@@ -37,7 +46,7 @@ test("ofKind is a lazy generator", () => {
 
 test("despawn is deferred: the entity stays until the end of the step", () => {
   const w = new World();
-  const a = w.spawn(new Entity({ kind: "a" }));
+  const a = w.spawn(thing("a"));
   w.despawn(a.id);
   assert.equal(w.get(a.id), a); // still there, marked dead
   assert.equal(a.alive, false);
@@ -49,18 +58,18 @@ test("despawn is deferred: the entity stays until the end of the step", () => {
 test("spawning during a step is deferred: a new entity is not updated in the step that made it", () => {
   const w = new World();
   let updates = 0;
-  class Spawner extends Entity {
+  class Spawner extends Thing {
     update() {
       if (!this.done) {
         this.done = true;
-        const child = w.spawn(new Entity({ kind: "child" }));
+        const child = w.spawn(thing("child"));
         child.update = () => {
           updates += 1;
         };
       }
     }
   }
-  w.spawn(new Spawner({ kind: "spawner" }));
+  w.spawn(new Spawner("spawner"));
   w.step(DT);
   assert.equal(w.count("child"), 1);
   assert.equal(updates, 0);
@@ -69,8 +78,11 @@ test("spawning during a step is deferred: a new entity is not updated in the ste
 });
 
 test("collision detection is a swappable function returning pairs", () => {
-  const near = [new Entity({ x: 0, y: 0, radius: 10 }), new Entity({ x: 15, y: 0, radius: 10 })];
-  const far = new Entity({ x: 500, y: 500, radius: 10 });
+  const near = [
+    thing("rock", { x: 0, y: 0, radius: 10 }),
+    thing("rock", { x: 15, y: 0, radius: 10 }),
+  ];
+  const far = thing("rock", { x: 500, y: 500, radius: 10 });
   const pairs = findCollisionsNaive([...near, far], { width: 1600, height: 900 });
   assert.deepEqual(pairs, [near]);
   let called = 0;
@@ -85,8 +97,8 @@ test("collision detection is a swappable function returning pairs", () => {
 });
 
 test("circles touch through the seam of the torus", () => {
-  const a = new Entity({ x: 2, y: 450, radius: 10 });
-  const b = new Entity({ x: 1595, y: 450, radius: 10 });
+  const a = thing("rock", { x: 2, y: 450, radius: 10 });
+  const b = thing("rock", { x: 1595, y: 450, radius: 10 });
   assert.equal(circlesOverlap(a, b, { width: 1600, height: 900 }), true);
 });
 

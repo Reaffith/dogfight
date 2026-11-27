@@ -15,7 +15,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
 
-const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
+const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const OUT = new URL("../../docs/lab-04/", import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

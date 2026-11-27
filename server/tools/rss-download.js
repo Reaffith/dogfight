@@ -31,7 +31,7 @@ const RUNS = (
 const FILE = join(LOG_DIR, "big-match.ndjson");
 const SIZE = statSync(FILE).size;
 const OUT = new URL("../../docs/lab-04/", import.meta.url);
-const MAIN = fileURLToPath(new URL("../src/main.js", import.meta.url));
+const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function startServer() {

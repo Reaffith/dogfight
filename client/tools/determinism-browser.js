@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { integrateRun, mathFingerprints, worldHashes } from "@dogfight/shared/net/crossengine.js";
+import { integrateRun, mathFingerprints, worldHashes } from "@dogfight/shared/net/crossengine.ts";
 import { chromium } from "playwright";
 
 const SHARED = fileURLToPath(new URL("../../shared/", import.meta.url));

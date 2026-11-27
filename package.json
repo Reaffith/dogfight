@@ -1,6 +1,6 @@
 {
   "name": "dogfight",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -9,18 +9,21 @@
     "server"
   ],
   "scripts": {
-    "dev": "node scripts/dev.js",
+    "dev": "node scripts/dev.ts",
     "build": "npm run build -w client",
     "start": "npm start -w server",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "test": "npm test --workspaces",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check ."
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8"
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   }
 }

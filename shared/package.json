@@ -1,6 +1,6 @@
 {
   "name": "@dogfight/shared",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Code both runtimes run: the deterministic simulation, the protocol and the codecs. No DOM, no Node built-ins.",
   "type": "module",
@@ -8,6 +8,10 @@
     "./*": "./src/*"
   },
   "scripts": {
+    "typecheck": "tsc -p .",
     "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

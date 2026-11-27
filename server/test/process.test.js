@@ -7,9 +7,9 @@ import { createInterface } from "node:readline";
 import { describe, test } from "node:test";
 import { joined, makeTree, sleep } from "./helpers.js";
 
-const MAIN = join(import.meta.dirname, "..", "src", "main.js");
+const MAIN = join(import.meta.dirname, "..", "src", "main.ts");
 
-/** Runs `node src/main.js` as a real process and waits until it logs "listening". */
+/** Runs `node src/main.ts` as a real process and waits until it logs "listening". */
 async function spawnServer(env = {}) {
   const tree = makeTree();
   const child = spawn(process.execPath, [MAIN], {

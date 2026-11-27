@@ -11,8 +11,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { endianness } from "node:os";
-import { worldHash } from "../src/net/hash.js";
-import { runScriptedMatch } from "../src/net/scripted.js";
+import { worldHash } from "../src/net/hash.ts";
+import { runScriptedMatch } from "../src/net/scripted.ts";
 
 const OUT = new URL("../../docs/lab-05/", import.meta.url);
 const r = { node: process.version, cpu: endianness() };

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lerpAngle, lerpWrapped } from "@dogfight/shared/net/interpolate.js";
-import { ARENA, torusDelta, wrapCoord, wrapPosition } from "@dogfight/shared/sim/arena.js";
-import { IDLE } from "@dogfight/shared/sim/controls.js";
-import { integrate, normalizeAngle, SHIP } from "@dogfight/shared/sim/ship.js";
-import { Vector2 } from "@dogfight/shared/sim/vector.js";
+import { lerpAngle, lerpWrapped } from "@dogfight/shared/net/interpolate.ts";
+import { ARENA, torusDelta, wrapCoord, wrapPosition } from "@dogfight/shared/sim/arena.ts";
+import { IDLE } from "@dogfight/shared/sim/controls.ts";
+import { integrate, normalizeAngle, SHIP } from "@dogfight/shared/sim/ship.ts";
+import { Vector2 } from "@dogfight/shared/sim/vector.ts";
 
 const body = (x, y, angle = 0, vx = 0, vy = 0) => ({
   pos: new Vector2(x, y),

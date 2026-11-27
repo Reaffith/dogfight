@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CODECS } from "@dogfight/shared/codec/index.js";
+import { CODECS } from "@dogfight/shared/codec/index.ts";
 import { WebSocket } from "ws";
-import { loadConfig } from "../src/config.js";
-import { startServer } from "../src/index.js";
-import { silentLogger } from "../src/logger.js";
+import { loadConfig } from "../src/config.ts";
+import { startServer } from "../src/index.ts";
+import { silentLogger } from "../src/logger.ts";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

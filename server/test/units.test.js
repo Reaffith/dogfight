@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { describe, test } from "node:test";
-import { ConfigError, loadConfig } from "../src/config.js";
-import { CLOSE, encode, LIMITS, parseClientMessage } from "../src/protocol.js";
-import { TokenBucket } from "../src/ratelimit.js";
-import { safeJoin } from "../src/static.js";
+import {
+  CLOSE,
+  encodeMessage,
+  LIMITS,
+  parseClientMessage,
+} from "@dogfight/shared/protocol/protocol.ts";
+import { ConfigError, loadConfig } from "../src/config.ts";
+import { TokenBucket } from "../src/ratelimit.ts";
+import { safeJoin } from "../src/static.ts";
 
 describe("config", () => {
   test("defaults, resolved paths, frozen", () => {
@@ -39,7 +44,7 @@ describe("config", () => {
   });
 });
 
-describe("protocol v0", () => {
+describe("protocol (the zod schemas in shared/protocol)", () => {
   const parse = (obj) => parseClientMessage(typeof obj === "string" ? obj : JSON.stringify(obj));
 
   test("valid messages are returned trimmed, without v", () => {
@@ -48,11 +53,13 @@ describe("protocol v0", () => {
       msg: { type: "join", room: "duel-4", name: "Taras" },
     });
     assert.deepEqual(parse({ v: 1, type: "leave" }).msg, { type: "leave" });
-    assert.equal(parseClientMessage(Buffer.from('{"v":1,"type":"chat","text":"hi"}')).ok, true);
+    // text frames arrive as strings (ws.ts decodes them); bytes are a binary INPUT frame
+    assert.equal(parseClientMessage('{"v":1,"type":"chat","text":"hi"}').ok, true);
+    assert.equal(parseClientMessage(Buffer.from('{"v":1,"type":"chat","text":"hi"}')).ok, false);
   });
 
   const cases = [
-    ["binary frame", [Buffer.from("{}"), true], CLOSE.BAD_SHAPE],
+    ["binary frame", [Buffer.from("{}")], CLOSE.BAD_SHAPE],
     ["not JSON", ["{oops"], CLOSE.BAD_JSON],
     ["array", ["[1,2]"], CLOSE.BAD_SHAPE],
     ["null", ["null"], CLOSE.BAD_SHAPE],
@@ -67,11 +74,10 @@ describe("protocol v0", () => {
     ["too long", [{ v: 1, type: "chat", text: "x".repeat(LIMITS.text + 1) }], CLOSE.BAD_SHAPE],
     ["control char", [{ v: 1, type: "join", room: "a", name: "a\u0007b" }], CLOSE.BAD_SHAPE],
   ];
-  for (const [name, [data, binary], code] of cases) {
+  for (const [name, [data], code] of cases) {
     test(`rejects: ${name} → ${code}`, () => {
       const r = parseClientMessage(
         typeof data === "object" && !Buffer.isBuffer(data) ? JSON.stringify(data) : data,
-        binary,
       );
       assert.equal(r.ok, false);
       assert.equal(r.code, code);
@@ -79,8 +85,8 @@ describe("protocol v0", () => {
     });
   }
 
-  test("encode adds the version", () => {
-    assert.deepEqual(JSON.parse(encode("chat", { text: "hi" })), {
+  test("encodeMessage adds the version", () => {
+    assert.deepEqual(JSON.parse(encodeMessage({ type: "chat", text: "hi" })), {
       v: 1,
       type: "chat",
       text: "hi",

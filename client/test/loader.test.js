@@ -9,7 +9,7 @@ import {
   LoadError,
   loadAll,
   withRetry,
-} from "../src/assets/loader.js";
+} from "../src/assets/loader.ts";
 
 /** A fetch stand-in: `script(url, n)` returns { status, body, type, delay, hang } for the n-th call. */
 function fakeFetch(script) {

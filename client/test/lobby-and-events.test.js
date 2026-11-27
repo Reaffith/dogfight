@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Asteroid } from "@dogfight/shared/sim/asteroid.js";
-import { IDLE } from "@dogfight/shared/sim/controls.js";
-import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.js";
-import { World } from "@dogfight/shared/sim/world.js";
-import { Lobby } from "../src/lobby/lobby.js";
-import { attachHud } from "../src/ui/hud.js";
+import { Asteroid } from "@dogfight/shared/sim/asteroid.ts";
+import { IDLE } from "@dogfight/shared/sim/controls.ts";
+import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
+import { World } from "@dogfight/shared/sim/world.ts";
+import { Lobby } from "../src/lobby/lobby.ts";
+import { attachHud } from "../src/ui/hud.ts";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOMS = {
@@ -32,9 +32,10 @@ function fakeRooms({ delay = 0, hang = false, fail = null } = {}) {
   fn.signals = [];
   return fn;
 }
+/** Since Lab 6 the lobby and the world are typed buses: `on(name, payload => …)`. */
 function record(target, types) {
   const log = [];
-  for (const t of types) target.addEventListener(t, (e) => log.push([t, e.detail]));
+  for (const t of types) target.on(t, (payload) => log.push([t, payload]));
   return log;
 }
 
@@ -108,7 +109,7 @@ test("Lobby: join validates, then stops polling and announces the room", async (
 });
 
 // ---------------------------------------------------------------- event bus
-test("World is an EventTarget: fired, hit, exploded and score are CustomEvents", () => {
+test("World is a typed event bus: fired, hit, exploded and score, each with its time", () => {
   const world = new World();
   addPlayer(world, { id: "p1", name: "You" });
   spawnShipFor(world, "p1", { x: 300, y: 450, angle: 0 });
@@ -119,18 +120,27 @@ test("World is an EventTarget: fired, hit, exploded and score are CustomEvents",
   assert.deepEqual([...types].sort(), ["exploded", "fired", "hit", "score"]);
   const exploded = log.find((l) => l[0] === "exploded")[1];
   assert.equal(exploded.kind, "asteroid");
+  assert.equal(exploded.type, "exploded");
+  assert.ok(exploded.time > 0);
 });
 
 test("HUD listens to the world; aborting the signal removes its listeners", () => {
   const world = new World();
   addPlayer(world, { id: "p1", name: "You" });
   const c = new AbortController();
-  const hud = attachHud(world, { signal: c.signal });
-  world.emit("pickup", { player: "p1", effect: "shield" });
-  world.emit("score", { player: "p1", delta: 50, x: 1, y: 2 });
+  const hud = attachHud(world, { signal: c.signal, isMe: (p) => p === "p1" });
+  world.record({ type: "pickup", player: "p1", effect: "shield", x: 0, y: 0 });
+  world.record({ type: "score", player: "p1", delta: 50, x: 1, y: 2 });
+  world.record({ type: "score", player: "bot", delta: 20, x: 1, y: 2 });
   assert.equal(hud.feed.at(-1).text, "You picked up shield");
-  assert.equal(hud.popups.at(-1).text, "+50");
+  assert.deepEqual(
+    hud.popups.map((p) => [p.text, p.mine]),
+    [
+      ["+50", true],
+      ["+20", false],
+    ],
+  );
   c.abort();
-  world.emit("pickup", { player: "p1", effect: "rapid" });
+  world.record({ type: "pickup", player: "p1", effect: "rapid", x: 0, y: 0 });
   assert.equal(hud.feed.length, 1);
 });

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { createLogger } from "../src/logger.js";
+import { createLogger } from "../src/logger.ts";
 import { joined, rawRequest, sleep, startTestServer } from "./helpers.js";
 
 describe("HTTP: static files", () => {

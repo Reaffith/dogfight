@@ -9,7 +9,7 @@ import { createWriteStream, mkdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { NdjsonEncoder } from "../src/log/matchlog.js";
+import { NdjsonEncoder } from "../src/log/matchlog.ts";
 
 const mb = Number(process.argv[2] ?? 200);
 const dir = resolve(process.argv[3] ?? "logs");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Connection } from "../src/net/connection.js";
+import { Connection } from "../src/net/connection.ts";
 
 /** A WebSocket stand-in the test drives by hand: open(), receive(), drop(code). */
 class FakeSocket {
@@ -44,14 +44,14 @@ const make = (opts = {}) => {
     ...opts,
   });
   const log = [];
-  for (const type of ["status", "open", "close", "fatal", "retry", "chat", "roster"])
-    conn.addEventListener(type, (e) => log.push([type, e.detail ?? null]));
+  for (const type of ["status", "open", "close", "fatal", "retry", "chat", "roster", "invalid"])
+    conn.on(type, (payload) => log.push([type, payload ?? null]));
   return { conn, log, socket: (i = -1) => FakeSocket.instances.at(i) };
 };
 
 test("queues while connecting; 'open' fires before the queue flushes, so join goes first", () => {
   const { conn, socket } = make();
-  conn.addEventListener("open", () => conn.send({ type: "join", room: "r", name: "Ann" }));
+  conn.on("open", () => conn.send({ type: "join", room: "r", name: "Ann" }));
   conn.connect();
   assert.equal(conn.send({ type: "chat", text: "queued" }), false);
   assert.equal(conn.queued, 1);
@@ -75,17 +75,22 @@ test("the queue is bounded: the oldest messages go first", () => {
   );
 });
 
-test("messages are dispatched by type; garbage is ignored", () => {
+test("messages are parsed by the shared schema and dispatched by type; garbage is ignored", () => {
   const { conn, log, socket } = make();
   conn.connect();
   socket().open();
-  socket().receive({ v: 1, type: "chat", text: "hi" });
+  const from = { id: "ab12cd34", name: "Ann" };
+  socket().receive({ v: 1, type: "chat", from, text: "hi", t: 1 });
   socket().receive("{not json");
   socket().receive({ v: 1, nope: true });
+  socket().receive({ v: 1, type: "chat", text: "no sender" }); // fails the schema
+  socket().receive({ v: 2, type: "chat", from, text: "future", t: 1 });
   assert.deepEqual(
     log.filter(([t]) => t === "chat"),
-    [["chat", { v: 1, type: "chat", text: "hi" }]],
+    [["chat", { type: "chat", from, text: "hi", t: 1 }]],
   );
+  assert.equal(log.filter(([t]) => t === "invalid").length, 4);
+  assert.equal(conn.invalidMessages, 4);
 });
 
 test("an unexpected close reconnects with growing, capped, jittered delays", async () => {

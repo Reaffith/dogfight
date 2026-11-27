@@ -5,9 +5,9 @@
  * Used by test/loop.test.js and tools/framerate-table.js.
  */
 
-import { botControls } from "@dogfight/shared/sim/bot.js";
-import { createGame } from "@dogfight/shared/sim/game.js";
-import { createLoop } from "../src/loop.js";
+import { botControls } from "@dogfight/shared/sim/bot.ts";
+import { createGame } from "@dogfight/shared/sim/game.ts";
+import { createLoop } from "../src/loop.ts";
 
 /** Scripted input as a function of simulated time: thrust, then a right turn, then coast and shoot. */
 export function scriptedControls(simTime) {

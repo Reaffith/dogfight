@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CODECS } from "@dogfight/shared/codec/index.js";
-import { buildSnapshot } from "@dogfight/shared/net/snapshot.js";
-import { TICK_DT, TICK_MS } from "@dogfight/shared/protocol/protocol.js";
-import { ARENAS } from "@dogfight/shared/sim/arenas.js";
-import { HOLD } from "@dogfight/shared/sim/controls.js";
-import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.js";
-import { World } from "@dogfight/shared/sim/world.js";
-import { NetGame } from "../src/net/net-game.js";
+import { Bus } from "@dogfight/shared/bus.ts";
+import { CODECS } from "@dogfight/shared/codec/index.ts";
+import { buildSnapshot } from "@dogfight/shared/net/snapshot.ts";
+import { TICK_DT, TICK_MS } from "@dogfight/shared/protocol/protocol.ts";
+import { ARENAS } from "@dogfight/shared/sim/arenas.ts";
+import { HOLD } from "@dogfight/shared/sim/controls.ts";
+import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
+import { World } from "@dogfight/shared/sim/world.ts";
+import { NetGame } from "../src/net/net-game.ts";
 
 /** A Connection stand-in: records what the client sends, lets the test push messages to it. */
-class FakeConnection extends EventTarget {
+class FakeConnection extends Bus {
   status = "open";
   bytesIn = 0;
   bytesOut = 0;
@@ -23,8 +24,8 @@ class FakeConnection extends EventTarget {
   send(msg) {
     this.sent.push(msg);
   }
-  push(type, detail) {
-    this.dispatchEvent(new CustomEvent(type, { detail }));
+  push(type, payload) {
+    this.emit(type, type === "binary" ? payload : { type, ...payload });
   }
 }
 
@@ -50,6 +51,8 @@ function play({ nondeterministic = false, ticks = 90, delay = 3 } = {}) {
     tick: 0,
     tickRate: 30,
     seed: 1,
+    arena: "open",
+    codec: "bin",
     players: [{ slot: 0, id: "me", name: "Me" }],
   });
 
@@ -112,6 +115,8 @@ test("remote entities are drawn in the past; stale snapshots are ignored", () =>
     tick: 0,
     tickRate: 30,
     seed: 1,
+    arena: "classic",
+    codec: "bin",
     players: [{ slot: 1, id: "x", name: "X" }],
   });
   const snap = (tick, x) =>

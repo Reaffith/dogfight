@@ -1,28 +1,28 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { CODECS, CodecError, SIZE, snapshotSize } from "../src/codec/index.js";
-import { validateInput } from "../src/codec/json.js";
-import { worldHash } from "../src/net/hash.js";
-import { lerpEntity, SnapshotBuffer } from "../src/net/interpolate.js";
-import { predictStep, reconcile, shipState } from "../src/net/prediction.js";
-import { runScriptedMatch } from "../src/net/scripted.js";
-import { buildSnapshot, toProtocolEvent } from "../src/net/snapshot.js";
+import { CODECS, CodecError, SIZE, snapshotSize } from "../src/codec/index.ts";
+import { worldHash } from "../src/net/hash.ts";
+import { lerpEntity, SnapshotBuffer } from "../src/net/interpolate.ts";
+import { predictStep, reconcile, shipState } from "../src/net/prediction.ts";
+import { runScriptedMatch } from "../src/net/scripted.ts";
+import { buildSnapshot, toProtocolEvent } from "../src/net/snapshot.ts";
 import {
   EFFECTS,
   EVENTS,
   KINDS,
   packButtons,
+  parseClientMessage,
   SIZES,
   unpackButtons,
-} from "../src/protocol/protocol.js";
-import { ARENAS } from "../src/sim/arenas.js";
-import { HOLD } from "../src/sim/controls.js";
-import { createGame } from "../src/sim/game.js";
-import { addPlayer, spawnShipFor } from "../src/sim/players.js";
-import { mulberry32 } from "../src/sim/random.js";
-import { integrate, SHIP } from "../src/sim/ship.js";
-import { World } from "../src/sim/world.js";
+} from "../src/protocol/protocol.ts";
+import { ARENAS } from "../src/sim/arenas.ts";
+import { HOLD } from "../src/sim/controls.ts";
+import { createGame } from "../src/sim/game.ts";
+import { addPlayer, spawnShipFor } from "../src/sim/players.ts";
+import { mulberry32 } from "../src/sim/random.ts";
+import { integrate, SHIP } from "../src/sim/ship.ts";
+import { World } from "../src/sim/world.ts";
 
 const bin = CODECS.bin;
 
@@ -32,13 +32,19 @@ describe("shared/ runs anywhere", () => {
       `${dir}/${f}`,
       readFileSync(new URL(`../src/${dir}/${f}`, import.meta.url), "utf8"),
     ]);
-  const all = ["sim", "net", "protocol", "codec"].flatMap(files);
+  const root = readdirSync(new URL("../src/", import.meta.url))
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => [f, readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")]);
+  const all = [...root, ...["sim", "net", "protocol", "codec"].flatMap(files)];
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-  test("imports only its own relative files: no DOM, no node: built-ins, no packages", () => {
+  test("imports only its own relative files and zod: no DOM, no node: built-ins, no other packages", () => {
     for (const [file, src] of all) {
       for (const [, spec] of src.matchAll(/from\s+"([^"]+)"/g))
-        assert.ok(spec.startsWith("./") || spec.startsWith("../"), `${file} imports ${spec}`);
+        assert.ok(
+          spec.startsWith("./") || spec.startsWith("../") || spec === "zod",
+          `${file} imports ${spec}`,
+        );
       assert.doesNotMatch(
         code(src),
         /\b(document|window|AudioContext|localStorage|process|Buffer|require)\b/,
@@ -66,6 +72,11 @@ describe("shared/ runs anywhere", () => {
 });
 
 describe("determinism", () => {
+  test("the TypeScript migration (Lab 6) changed no bit: the scripted match has its Lab 5 hash", () => {
+    assert.equal(worldHash(runScriptedMatch({ ticks: 1000 })), "22f7cef2");
+    assert.equal(worldHash(runScriptedMatch({ ticks: 1000, seed: 7 })), "ae73299d");
+  });
+
   test("same seed, same inputs → same hash, in a fresh world every time", () => {
     const a = worldHash(runScriptedMatch({ ticks: 1000 }));
     const b = worldHash(runScriptedMatch({ ticks: 1000 }));
@@ -124,7 +135,7 @@ describe("prediction", () => {
     });
     let shots = 0;
     let fired = 0;
-    world.addEventListener("fired", () => {
+    world.on("fired", () => {
       fired += 1;
     });
     for (let t = 0; t < 400; t++) {
@@ -240,7 +251,7 @@ function randomSnapshot(rand) {
   const slot = () => (rand() < 0.1 ? null : Math.floor(rand() * 8));
   const players = Array.from({ length: Math.floor(rand() * 9) }, (_, i) => ({
     slot: i,
-    shipId: Math.floor(rand() * 65536),
+    shipId: rand() < 0.1 ? null : 1 + Math.floor(rand() * 65535),
     score: Math.floor(rand() * 1e6),
     kills: Math.floor(rand() * 500),
     deaths: Math.floor(rand() * 500),
@@ -248,7 +259,7 @@ function randomSnapshot(rand) {
   const entities = Array.from({ length: Math.floor(rand() * 60) }, () => {
     const kind = pick(KINDS);
     const e = {
-      id: Math.floor(rand() * 65536),
+      id: 1 + Math.floor(rand() * 65535),
       kind,
       x: f(0, 2000),
       y: f(0, 1125),
@@ -275,7 +286,7 @@ function randomSnapshot(rand) {
         vy: f(-1100, 1100),
         owner: slot(),
         homing: rand() < 0.3,
-        seq: Math.floor(rand() * 2 ** 32),
+        seq16: Math.floor(rand() * 65536),
       };
     if (kind === "asteroid")
       return { ...e, size: pick(SIZES), shape: Math.floor(rand() * 1e6), hunter: rand() < 0.3 };
@@ -285,7 +296,7 @@ function randomSnapshot(rand) {
     const type = pick(EVENTS);
     const ev = { tick: Math.floor(rand() * 1e6), x: f(0, 1600), y: f(0, 900), type };
     if (type === "fired") return { ...ev, slot: slot(), homing: rand() < 0.5 };
-    if (type === "hit") return { ...ev, target: pick(KINDS) };
+    if (type === "hit") return { ...ev, target: pick(["ship", "asteroid"]) };
     if (type === "exploded")
       return rand() < 0.5
         ? { ...ev, what: "ship", slot: slot() }
@@ -320,8 +331,6 @@ function assertClose(actual, expected, path = "") {
       homing: 0.11,
       ttl: 0.11,
     }[key];
-    if (key === "seq" && path.includes("entities"))
-      return assert.equal(actual, expected & 0xffff, path);
     if (key === "vx" || key === "vy") {
       if (path.includes("bullet")) return assert.ok(Math.abs(actual - expected) <= 0.51, path);
       return assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-6 + 1e-6, path);
@@ -441,13 +450,15 @@ describe("codecs", () => {
     assert.equal(bin.decodeInput(pool.subarray(37, 37 + frame.byteLength)).seq, 42);
   });
 
-  test("JSON inputs are validated field by field", () => {
+  test("JSON inputs are validated field by field (the zod schema in protocol.ts)", () => {
     const ok = {
       type: "input",
       seq: 1,
       inputs: [{ turn: 0, thrust: true, brake: false, fire: false }],
     };
-    assert.deepEqual(validateInput(ok), ok);
+    const decode = (msg) => CODECS.json.decodeInput(JSON.stringify({ v: 1, ...msg }));
+    assert.deepEqual(decode(ok), ok);
+    assert.deepEqual(parseClientMessage(JSON.stringify({ v: 1, ...ok })), { ok: true, msg: ok });
     for (const bad of [
       { ...ok, seq: -1 },
       { ...ok, seq: 1.5 },
@@ -457,8 +468,11 @@ describe("codecs", () => {
       { ...ok, inputs: [{ turn: 0, thrust: "yes", brake: false, fire: false }] },
       { ...ok, inputs: [{ turn: 0, thrust: true, brake: false, fire: false, x: 500 }] },
       { ...ok, inputs: Array(17).fill(ok.inputs[0]) },
-    ])
-      assert.throws(() => validateInput(bad), CodecError);
+      { ...ok, seq: 0xffff_ffff, inputs: [ok.inputs[0], ok.inputs[0]] },
+    ]) {
+      assert.throws(() => decode(bad), CodecError);
+      assert.equal(parseClientMessage(JSON.stringify({ v: 1, ...bad })).ok, false);
+    }
   });
 });
 
@@ -478,7 +492,7 @@ describe("snapshots of a real world", () => {
     );
     const ships = snap.entities.filter((e) => e.kind === "ship");
     assert.deepEqual(ships.map((s) => s.slot).sort(), [0, 1]);
-    assert.ok(snap.entities.some((e) => e.kind === "bullet" && e.owner === 0 && e.seq === 0));
+    assert.ok(snap.entities.some((e) => e.kind === "bullet" && e.owner === 0 && e.seq16 === 0));
     assert.ok(snap.entities.every((e) => e.kind !== "explosion"));
     assert.ok(snap.entities.every((e) => e.angle > -Math.PI - 1e-9 && e.angle <= Math.PI));
     const bytes = bin.encodeSnapshot(snap);
@@ -498,6 +512,7 @@ describe("snapshots of a real world", () => {
         killer: null,
       },
     );
-    assert.equal(toProtocolEvent({ type: "something", x: 0, y: 0 }, 5, slotOf), null);
+    // an event type the switch doesn't know is a compile error now; at runtime it throws
+    assert.throws(() => toProtocolEvent({ type: "something", x: 0, y: 0 }, 5, slotOf), /unhandled/);
   });
 });

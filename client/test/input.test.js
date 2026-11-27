@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInput, readControls } from "../src/input.js";
+import { createInput, readControls } from "../src/input.ts";
 
 function key(type, code, extra = {}) {
   return Object.assign(new Event(type, { cancelable: true }), { code, repeat: false, ...extra });

@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { describe, test } from "node:test";
-import { NdjsonEncoder, openMatchLog } from "../src/log/matchlog.js";
-import { listReplays, readEvents, replayFile } from "../src/log/replay.js";
-import { Room, RoomError, RoomManager } from "../src/rooms.js";
+import { NdjsonEncoder, openMatchLog } from "../src/log/matchlog.ts";
+import { listReplays, readEvents, replayFile } from "../src/log/replay.ts";
+import { Room, RoomError, RoomManager } from "../src/rooms.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "dogfight-logs-"));
 const player = (id, name = id) => ({ id, name });
