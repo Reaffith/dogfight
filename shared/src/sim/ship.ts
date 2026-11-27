@@ -131,11 +131,12 @@ export class Ship extends Entity {
     this.thrust = this.controls.thrust;
     this.#cooldown = Math.max(0, this.#cooldown - dt);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
-    for (const [name, left] of this.effects) {
+    // forEach, not for-of over entries: no [name, left] array per effect per step (Lab 7)
+    this.effects.forEach((left, name, effects) => {
       if (left <= dt)
-        this.effects.delete(name); // deleting the current entry while iterating is safe
-      else this.effects.set(name, left - dt);
-    }
+        effects.delete(name); // deleting the current entry while iterating is safe
+      else effects.set(name, left - dt);
+    });
     if (this.controls.fire) this.fire();
   }
 
@@ -151,7 +152,7 @@ export class Ship extends Entity {
     const dir = Vector2.fromAngle(this.angle);
     const pos = this.pos.add(dir.scale(WEAPON.muzzle));
     const vel = this.vel.add(dir.scale(WEAPON.bulletSpeed));
-    const bullet = new Bullet({
+    const bullet = Bullet.take({
       x: pos.x,
       y: pos.y,
       vx: vel.x,

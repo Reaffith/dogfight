@@ -62,8 +62,8 @@ export type RoomEvents<P extends RoomPlayer> = {
   empty: [];
   /** Every change, for the match log. */
   event: [event: RoomLogEvent];
-  /** A player joined the room's match (ws.ts). */
-  "match-join": [player: P];
+  /** The match's roster changed: a player or a bot joined it (ws.ts, the bots endpoint). */
+  "match-roster": [];
   error: [err: unknown];
 };
 

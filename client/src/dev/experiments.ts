@@ -20,6 +20,10 @@
  *   ?predict=0 ?reconcile=0 ?interp=0   switch off prediction / reconciliation / interpolation
  *   ?delay=N             interpolation delay in ticks (default 3 = 100 ms; also: keys [ and ])
  *   ?nondet              Math.random() inside the client's integrate: watch the corrections grow
+ * Lab 7:
+ *   ?bots=N              the offline match with N bots instead of one (profiling, heavy shooting)
+ *   ?marks               performance.mark/measure around simulate, render, decode, reconcile
+ *   ?worker=decode       decode snapshots in a Web Worker (the M4 experiment; see the README)
  */
 import type { CodecName } from "@dogfight/shared/protocol/protocol.ts";
 import type { Controls } from "@dogfight/shared/sim/controls.ts";
@@ -47,6 +51,11 @@ export interface Flags {
   readonly interp: boolean;
   readonly delay: number;
   readonly nondet: boolean;
+  /** Lab 7: offline bots (?bots=8) and User Timing spans (?marks). */
+  readonly bots: number;
+  readonly marks: boolean;
+  /** ?worker=decode: the Web Worker experiment. */
+  readonly worker: string | null;
 }
 
 export function readFlags(search: string): Flags {
@@ -76,6 +85,9 @@ export function readFlags(search: string): Flags {
     interp: q.get("interp") !== "0",
     delay: Math.max(0, Number(q.get("delay") ?? 3)),
     nondet: q.has("nondet"),
+    bots: Math.min(15, Math.max(1, Number(q.get("bots")) || 1)),
+    marks: q.has("marks"),
+    worker: q.get("worker"),
   };
 }
 
@@ -119,7 +131,10 @@ export interface FrameSample {
 }
 
 export interface Probe {
+  /** [now, deltaMs, steps, workMs] per frame — built on read from a preallocated buffer. */
   readonly frames: Array<[number, number, number, number]>;
+  /** Forget the frames recorded so far (the profiler starts its window). */
+  resetFrames(): void;
   readonly timer: { maxLateMs: number; late: Array<[number, number]> };
   readonly thrust: ThrustRun | null;
   // set by main.ts for the automated measurements (tools/*.js read them through window.__dogfight)
@@ -131,8 +146,13 @@ export interface Probe {
   startTimerProbe(periodMs?: number): void;
 }
 
+const MAX_FRAMES = 50_000;
+
 export function createProbe(): Probe {
-  const frames: Array<[number, number, number, number]> = [];
+  // Lab 7: one Float64Array for the whole session instead of a 4-element array per frame — the
+  // probe must not add the garbage (and the long-lived objects) it is there to measure
+  const buf = new Float64Array(MAX_FRAMES * 4);
+  let count = 0;
   const timer: { maxLateMs: number; late: Array<[number, number]> } = { maxLateMs: 0, late: [] };
   let thrust: ThrustRun | null = null;
 
@@ -140,13 +160,26 @@ export function createProbe(): Probe {
     loadReport: null,
     lobby: null,
     connection: null,
-    frames,
+    get frames() {
+      const out: Array<[number, number, number, number]> = [];
+      for (let i = 0; i < count; i++)
+        out.push([buf[i * 4] ?? 0, buf[i * 4 + 1] ?? 0, buf[i * 4 + 2] ?? 0, buf[i * 4 + 3] ?? 0]);
+      return out;
+    },
+    resetFrames() {
+      count = 0;
+    },
     timer,
     get thrust() {
       return thrust;
     },
     onFrame({ now, deltaMs, steps, workMs }) {
-      if (frames.length < 50000) frames.push([now, deltaMs, steps, workMs]);
+      if (count >= MAX_FRAMES) return;
+      buf[count * 4] = now;
+      buf[count * 4 + 1] = deltaMs;
+      buf[count * 4 + 2] = steps;
+      buf[count * 4 + 3] = workMs;
+      count += 1;
     },
     onStep(dt, ship, controls) {
       if (!ship) return;

@@ -76,6 +76,8 @@ export interface PlayerView {
 export interface Drawable extends ArenaSize, Iterable<RenderEntity> {
   readonly size: number;
   get(id: EntityId | null | undefined): RenderEntity | undefined;
+  /** The renderer's loop: a callback per entity, no iterator objects (Lab 7). */
+  forEachEntity(fn: (e: RenderEntity) => void): void;
 }
 
 /**

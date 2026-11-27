@@ -3,7 +3,7 @@ import { asEntityId, type EntityId, type PlayerId } from "../ids.ts";
 import { ARENA, wrapPosition } from "./arena.ts";
 import type { ArenaDef } from "./arenas.ts";
 import type { Asteroid } from "./asteroid.ts";
-import type { Bullet } from "./bullet.ts";
+import { Bullet } from "./bullet.ts";
 import { findCollisionsNaive } from "./collision.ts";
 import { type Controls, IDLE, isHold, type StepInput } from "./controls.ts";
 import { Entity, type EntityKind } from "./entity.ts";
@@ -148,8 +148,13 @@ export class World extends Bus<GameEvents> {
     return id == null ? undefined : this.#entities.get(id);
   }
 
-  *[Symbol.iterator](): IterableIterator<AnyEntity> {
-    yield* this.#entities.values();
+  /**
+   * The Map's own iterator, not a generator: `yield*` allocated an iterator result per entity per
+   * loop, and the simulation loops over the world a dozen times per step (Lab 7: 13 % of the
+   * offline game's allocations). V8 optimises a Map iterator in a for-of; a generator it can't.
+   */
+  [Symbol.iterator](): MapIterator<AnyEntity> {
+    return this.#entities.values();
   }
 
   /** Lazy filter: no intermediate array; stops as soon as the caller stops. */
@@ -181,7 +186,9 @@ export class World extends Bus<GameEvents> {
   step(dt: number, inputs: ReadonlyMap<PlayerId, StepInput> = new Map()): void {
     this.#stepping = true;
     this.events = [];
-    for (const e of this) e.savePrevious();
+    // Map.forEach, not for-of: no iterator result object per entity per loop (Lab 7, see README)
+    const entities = this.#entities;
+    entities.forEach(savePrevious);
 
     for (const player of this.players.values()) {
       const ship = this.get(player.shipId);
@@ -192,8 +199,12 @@ export class World extends Bus<GameEvents> {
     }
 
     homingSystem(this, dt);
-    for (const e of this) if (e.alive) e.update(dt);
-    for (const e of this) e.pos = wrapPosition(e.pos, this);
+    entities.forEach((e) => {
+      if (e.alive) e.update(dt);
+    });
+    entities.forEach((e) => {
+      e.pos = wrapPosition(e.pos, this);
+    });
 
     const pairs = this.broadphase(this.#collidables(), this);
     for (const [a, b] of pairs) resolveCollision(this, a, b);
@@ -213,8 +224,17 @@ export class World extends Bus<GameEvents> {
 
   #collidables(): AnyEntity[] {
     const out: AnyEntity[] = [];
-    for (const e of this) if (e.alive && e.collides) out.push(e);
+    this.#entities.forEach((e) => {
+      if (e.alive && e.collides) out.push(e);
+    });
     return out;
+  }
+
+  /** Calls `fn` for every entity, in iteration order, without an iterator (the hot loops use it). */
+  forEachEntity(fn: (e: AnyEntity) => void): void {
+    this.#entities.forEach((e) => {
+      fn(e);
+    });
   }
 
   #runTimers(): void {
@@ -225,10 +245,17 @@ export class World extends Bus<GameEvents> {
   }
 
   #sweep(): void {
-    for (const [id, e] of this.#entities) {
-      if (!e.alive) this.#entities.delete(id); // deleting the entry being visited is well-defined
+    // values(), not entries(): `for (const [id, e] of map)` builds a [key, value] array per entity
+    for (const e of this.#entities.values()) {
+      if (e.alive) continue;
+      this.#entities.delete(e.id); // deleting the entry being visited is well-defined
+      if (e.kind === "bullet") Bullet.release(e); // Lab 7: back to the pool
     }
   }
+}
+
+function savePrevious(e: AnyEntity): void {
+  e.savePrevious();
 }
 
 /** Type guard: narrows an entity to the member of the union with that kind. */

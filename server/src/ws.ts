@@ -14,6 +14,7 @@ import {
 import { ARENAS } from "@dogfight/shared/sim/arenas.ts";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
 import type { ServerConfig } from "./config.ts";
+import { startHeartbeat } from "./heartbeat.ts";
 import type { Logger } from "./logger.ts";
 import { Match } from "./match.ts";
 import { NetSim, settingFrom } from "./netsim.ts";
@@ -40,7 +41,6 @@ interface Connection {
   readonly codec: CodecName;
   readonly netsim: NetSim;
   seat: Seat;
-  missedPongs: number;
   dropped: number;
   joinTimer: ReturnType<typeof setTimeout> | undefined;
 }
@@ -170,7 +170,7 @@ export function attachWebSockets(
       room.match.stop();
       room.match = null;
     });
-    room.on("match-join", players);
+    room.on("match-roster", players);
     // the player who joined gets "welcome" (with the same roster) instead of this broadcast
     room.on("join", (p) =>
       broadcast(
@@ -218,7 +218,6 @@ export function attachWebSockets(
         jitter: settingFrom(query.get("jitter")),
         drop: settingFrom(query.get("drop")),
       }),
-      missedPongs: 0,
       dropped: 0,
       joinTimer: undefined,
     };
@@ -234,9 +233,7 @@ export function attachWebSockets(
     armJoinTimer();
 
     socket.on("error", (err) => log.warn("socket error", { id: s.id, err }));
-    socket.on("pong", () => {
-      s.missedPongs = 0;
-    });
+    socket.on("pong", () => heartbeat.pong(socket));
 
     socket.on("message", (data, isBinary) => {
       const buffer = toBuffer(data);
@@ -282,7 +279,7 @@ export function attachWebSockets(
         send: (frame, options) => deliver(socket, frame, options),
       });
       message(socket, { ...welcome, codec: s.codec }, { critical: true });
-      room.emit("match-join", player);
+      room.emit("match-roster");
     }
 
     function handle(msg: ClientMessage, bytes: number): void {
@@ -357,29 +354,19 @@ export function attachWebSockets(
     });
   });
 
-  // Heartbeat: a ping every HEARTBEAT_MS; a socket that missed two pongs in a row is dead (a laptop
-  // lid closed, a NAT that forgot the mapping) and is terminated so its player leaves the room.
-  const heartbeat = setInterval(() => {
-    for (const socket of wss.clients) {
-      const s = state.get(socket);
-      if (!s) continue;
-      if (s.missedPongs >= 2) {
-        log.info("heartbeat lost", { id: s.id });
-        socket.terminate();
-        continue;
-      }
-      s.missedPongs += 1;
-      socket.ping();
-    }
-  }, config.heartbeatMs);
+  const heartbeat = startHeartbeat(() => wss.clients, {
+    intervalMs: config.heartbeatMs,
+    onDead: (socket) => log.info("heartbeat lost", { id: state.get(socket)?.id }),
+  });
 
   return {
     wss,
     sendTo,
+    matchFor,
     matches: (): Match[] => rooms.all().flatMap((room) => (room.match ? [room.match] : [])),
     /** Graceful close: 1001 to everyone, wait up to `graceMs`, then terminate the stragglers. */
     async close(graceMs = 2000): Promise<void> {
-      clearInterval(heartbeat);
+      heartbeat.stop();
       for (const room of rooms.all()) room.match?.stop();
       for (const socket of wss.clients) socket.close(CLOSE.GOING_AWAY, "server shutting down");
       const deadline = Date.now() + graceMs;

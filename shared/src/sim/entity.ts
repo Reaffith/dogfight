@@ -58,6 +58,25 @@ export abstract class Entity {
     this.prevAngle = angle;
   }
 
+  /**
+   * Lab 7: puts a pooled entity back into the state its constructor gives a new one (Bullet.take).
+   * Every field the constructor sets is set here, in the same order: the reused object keeps its
+   * hidden class, and nothing from its previous life (world, components) leaks into the next one.
+   */
+  protected reinit({ x = 0, y = 0, vx = 0, vy = 0, angle = 0, radius = 0 }: EntityOptions): void {
+    this.pos = new Vector2(x, y);
+    this.vel = new Vector2(vx, vy);
+    this.angle = angle;
+    this.radius = radius;
+    this.alive = true;
+    this.collides = radius > 0;
+    this.world = null;
+    this.prevPos = this.pos;
+    this.prevAngle = angle;
+    this.homing = null;
+    this.pickup = null;
+  }
+
   /** A provisional id until World.spawn gives the entity one from the world's own counter. */
   static #takeId(): EntityId {
     const id = Entity.#nextId;

@@ -11,6 +11,7 @@ import type {
   PlayerView,
   RenderAsteroid,
   RenderBullet,
+  RenderEntity,
   RenderExplosion,
   RenderPickup,
   RenderShip,
@@ -22,15 +23,18 @@ type Ctx = CanvasRenderingContext2D;
 const GRID = 100; // world px between grid lines
 const FONT = "ui-monospace, Consolas, 'DejaVu Sans Mono', monospace";
 
-// Module scope runs once, however many files import draw.js: the stars are generated once.
+// Module scope runs once, however many files import draw.ts: the stars are generated once — and
+// (Lab 7) their colour strings with them: building 260 `rgba(…)` strings every frame was the top
+// allocator of the whole game (38 % of everything allocated in a 30-s profile).
 const STARS = (() => {
   const rand = mulberry32(2026);
-  return Array.from({ length: 260 }, () => ({
-    x: rand(),
-    y: rand(),
-    size: rand() < 0.85 ? 1.5 : 2.5,
-    alpha: 0.25 + rand() * 0.6,
-  }));
+  return Array.from({ length: 260 }, () => {
+    const x = rand();
+    const y = rand();
+    const size = rand() < 0.85 ? 1.5 : 2.5;
+    const alpha = 0.25 + rand() * 0.6;
+    return { x, y, size, style: `rgba(220, 230, 255, ${alpha})` };
+  });
 })();
 
 interface ShipColors {
@@ -42,8 +46,8 @@ export const PLAYER_COLORS: Readonly<Record<"p1" | "bot", ShipColors>> = {
   p1: { fill: "#d8e6ff", stroke: "#7fb3ff", cockpit: "#2d6cdf" },
   bot: { fill: "#ffd9c2", stroke: "#eb6834", cockpit: "#9c3a12" },
 };
-/** "p1" is the local player (blue); every other colour key is "them" (orange). */
-const colorKey = (id: string | null): "p1" | "bot" => (id === "bot" ? "bot" : "p1");
+/** "p1" is the local player (blue); every other player is "them" (orange). */
+const colorKey = (id: string | null): "p1" | "bot" => (id === "p1" ? "p1" : "bot");
 const EFFECT_COLORS: Readonly<Record<EffectName, string>> = {
   shield: "#5ce1e6",
   rapid: "#ffd166",
@@ -81,8 +85,8 @@ function blit(
   return true;
 }
 
-/** Background, grid and stars in world coordinates (the caller has applied the arena transform). */
-export function drawArena(ctx: Ctx, arena: ArenaSize): void {
+/** Background, grid and stars in world coordinates, drawn with vector calls. */
+function paintArena(ctx: Ctx, arena: ArenaSize): void {
   ctx.fillStyle = "#0b1020";
   ctx.fillRect(0, 0, arena.width, arena.height);
 
@@ -100,13 +104,38 @@ export function drawArena(ctx: Ctx, arena: ArenaSize): void {
   ctx.stroke();
 
   for (const s of STARS) {
-    ctx.fillStyle = `rgba(220, 230, 255, ${s.alpha})`;
+    ctx.fillStyle = s.style;
     ctx.fillRect(s.x * arena.width, s.y * arena.height, s.size, s.size);
   }
 
   ctx.strokeStyle = "rgba(127, 179, 255, 0.45)";
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, arena.width - 2, arena.height - 2);
+}
+
+let backdrop: { canvas: HTMLCanvasElement; key: string } | null = null;
+
+/**
+ * The background never changes during a match (Lab 7): it is painted once into an off-screen canvas
+ * at the screen's resolution (`pixelScale` = arena-to-device scale) and copied with one drawImage
+ * per frame. Repainted only when the arena or the scale changes (a resize, another monitor).
+ */
+export function drawArena(ctx: Ctx, arena: ArenaSize, pixelScale = 1): void {
+  const key = `${arena.width}x${arena.height}@${pixelScale.toFixed(3)}`;
+  if (backdrop?.key !== key) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(arena.width * pixelScale);
+    canvas.height = Math.ceil(arena.height * pixelScale);
+    const off = canvas.getContext("2d");
+    if (!off) {
+      paintArena(ctx, arena);
+      return;
+    }
+    off.scale(pixelScale, pixelScale);
+    paintArena(off, arena);
+    backdrop = { canvas, key };
+  }
+  ctx.drawImage(backdrop.canvas, 0, 0, arena.width, arena.height);
 }
 
 /**
@@ -120,13 +149,15 @@ function drawWrapped(
   reach: number,
   draw: (x: number, y: number) => void,
 ): void {
-  const xs = [x];
-  const ys = [y];
-  if (x < reach) xs.push(x + arena.width);
-  if (x > arena.width - reach) xs.push(x - arena.width);
-  if (y < reach) ys.push(y + arena.height);
-  if (y > arena.height - reach) ys.push(y - arena.height);
-  for (const cx of xs) for (const cy of ys) draw(cx, cy);
+  // Lab 7: two small arrays per entity per frame were 5 % of all allocations; offsets instead
+  const dx = x < reach ? arena.width : x > arena.width - reach ? -arena.width : 0;
+  const dy = y < reach ? arena.height : y > arena.height - reach ? -arena.height : 0;
+  draw(x, y);
+  if (dy) draw(x, y + dy);
+  if (dx) {
+    draw(x + dx, y);
+    if (dy) draw(x + dx, y + dy);
+  }
 }
 
 /** The hull is drawn at the origin pointing along +x; translate/rotate place it in the world. */
@@ -313,6 +344,14 @@ function drawPickup(
   });
 }
 
+/** Particle colours by brightness, built once (Lab 7: a template string per particle per frame). */
+const SHADES = 16;
+const HOT = Array.from({ length: SHADES + 1 }, (_, i) => {
+  const a = i / SHADES;
+  return `rgba(255, ${Math.round(150 + 100 * a)}, ${Math.round(70 * a)}, ${a})`;
+});
+const DUST = Array.from({ length: SHADES + 1 }, (_, i) => `rgba(170, 178, 195, ${i / SHADES})`);
+
 function drawExplosion(
   ctx: Ctx,
   e: RenderExplosion,
@@ -321,28 +360,22 @@ function drawExplosion(
 ): void {
   const hot = e.tint === "ship";
   const fx = sprites?.fx;
+  const shades = hot ? HOT : DUST;
+  const size = hot ? 3 : 2.5;
   for (const p of e.particles) {
     if (p.life <= 0) continue;
     const a = Math.min(1, p.life / (e.duration * 0.6));
+    const px = wrapCoord(p.x, arena.width);
+    const py = wrapCoord(p.y, arena.height);
     if (fx) {
       ctx.globalAlpha = a;
-      blit(
-        ctx,
-        fx,
-        hot ? "spark" : "dust",
-        wrapCoord(p.x, arena.width),
-        wrapCoord(p.y, arena.height),
-        0,
-        hot ? 0.9 : 0.7,
-      );
+      blit(ctx, fx, hot ? "spark" : "dust", px, py, 0, hot ? 0.9 : 0.7);
       ctx.globalAlpha = 1;
       continue;
     }
-    ctx.fillStyle = hot
-      ? `rgba(255, ${Math.round(150 + 100 * a)}, ${Math.round(70 * a)}, ${a})`
-      : `rgba(170, 178, 195, ${a})`;
-    const s = hot ? 3 : 2.5;
-    ctx.fillRect(wrapCoord(p.x, arena.width) - s / 2, wrapCoord(p.y, arena.height) - s / 2, s, s);
+    ctx.fillStyle = shades[Math.round(a * SHADES)] ?? "#fff";
+    // whole pixels: a fractional double passed to a canvas call is boxed (a HeapNumber per argument)
+    ctx.fillRect(Math.round(px - size / 2), Math.round(py - size / 2), size, size);
   }
 }
 
@@ -357,8 +390,19 @@ export function drawEntities(
   time: number,
   sprites: Sprites | null = null,
 ): void {
-  for (const e of world) {
-    if (!e.alive && e.kind !== "explosion") continue;
+  world.forEachEntity((e) => drawEntity(ctx, e, world, alpha, time, sprites));
+}
+
+function drawEntity(
+  ctx: Ctx,
+  e: RenderEntity,
+  world: Drawable,
+  alpha: number,
+  time: number,
+  sprites: Sprites | null,
+): void {
+  {
+    if (!e.alive && e.kind !== "explosion") return;
     const x = lerpWrapped(e.prevPos.x, e.pos.x, alpha, world.width);
     const y = lerpWrapped(e.prevPos.y, e.pos.y, alpha, world.height);
     const angle = lerpAngle(e.prevAngle, e.angle, alpha);
@@ -384,38 +428,73 @@ export function drawEntities(
   }
 }
 
-function panel(
+const FONT_13 = `13px ${FONT}`;
+const FONT_11 = `11px ${FONT}`;
+const FONT_16B = `bold 16px ${FONT}`;
+
+/** A text panel: the lines are built and measured at most every `PANEL_MS` (Lab 7, see below). */
+interface Panel {
+  at: number;
+  lines: readonly string[];
+  colors: readonly string[];
+  w: number;
+}
+const PANEL_MS = 200;
+const panels = new Map<string, Panel>();
+
+/**
+ * Text that changes every frame but is read by a human: rebuilt and re-measured five times a second.
+ * Lab 7: the HUD, the scoreboard and the netgraph built ~30 strings and ~30 TextMetrics objects per
+ * frame — 10 % of the room session's allocations — to show numbers nobody can read at 60 Hz.
+ */
+function cachedPanel(
   ctx: Ctx,
-  x: number,
-  y: number,
-  lines: readonly string[],
-  colors: readonly string[] = [],
-): { w: number; h: number } {
-  ctx.font = `13px ${FONT}`;
+  id: string,
+  now: number,
+  build: () => { lines: readonly string[]; colors?: readonly string[] },
+): Panel {
+  let p = panels.get(id);
+  if (!p || now - p.at >= PANEL_MS) {
+    const { lines, colors = [] } = build();
+    ctx.font = FONT_13;
+    let w = 0;
+    for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+    p = { at: now, lines, colors, w: 16 + w };
+    panels.set(id, p);
+  }
+  return p;
+}
+
+function drawPanel(ctx: Ctx, x: number, y: number, p: Panel): void {
+  ctx.font = FONT_13;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
-  const w = 16 + Math.max(...lines.map((l) => ctx.measureText(l).width));
-  const h = 12 + lines.length * 18;
   ctx.fillStyle = "rgba(5, 7, 13, 0.72)";
-  ctx.fillRect(x, y, w, h);
-  lines.forEach((l, i) => {
-    ctx.fillStyle = colors[i] ?? "#cfe0ff";
-    ctx.fillText(l, x + 8, y + 7 + i * 18);
-  });
-  return { w, h };
+  ctx.fillRect(x, y, p.w, 12 + p.lines.length * 18);
+  for (let i = 0; i < p.lines.length; i++) {
+    ctx.fillStyle = p.colors[i] ?? "#cfe0ff";
+    ctx.fillText(p.lines[i] ?? "", x + 8, y + 7 + i * 18);
+  }
 }
 
 /** Loop statistics, top-left, in CSS pixels (the caller has reset the arena transform). */
-export function drawHud(ctx: Ctx, stats: LoopStats, extra: readonly string[] = []): void {
-  const lines = [
-    `steps/s   ${stats.stepsPerSecond.toFixed(1)}`,
-    `frames/s  ${stats.framesPerSecond.toFixed(1)}`,
-    `frame     ${stats.frameMs.toFixed(1)} ms  (worst/1 s ${stats.frameMsWorst.toFixed(1)} ms)`,
-    `work      ${stats.workMs.toFixed(2)} ms`,
-    `loop      ${stats.scheduler === "raf" ? "rAF" : "setInterval"} · ${stats.timestep} step`,
-    ...extra,
-  ];
-  panel(ctx, 10, 10, lines);
+export function drawHud(
+  ctx: Ctx,
+  stats: LoopStats,
+  extra: () => readonly string[] = () => [],
+  now = performance.now(),
+): void {
+  const p = cachedPanel(ctx, "hud", now, () => ({
+    lines: [
+      `steps/s   ${stats.stepsPerSecond.toFixed(1)}`,
+      `frames/s  ${stats.framesPerSecond.toFixed(1)}`,
+      `frame     ${stats.frameMs.toFixed(1)} ms  (worst/1 s ${stats.frameMsWorst.toFixed(1)} ms)`,
+      `work      ${stats.workMs.toFixed(2)} ms`,
+      `loop      ${stats.scheduler === "raf" ? "rAF" : "setInterval"} · ${stats.timestep} step`,
+      ...extra(),
+    ],
+  }));
+  drawPanel(ctx, 10, 10, p);
 }
 
 /** Scores, hit points and active effects for every player, top centre. */
@@ -423,24 +502,26 @@ export function drawScoreboard(
   ctx: Ctx,
   view: Readonly<View>,
   world: Pick<Drawable, "get"> & { readonly players: { values(): Iterable<PlayerView> } },
+  now = performance.now(),
 ): void {
-  const lines: string[] = [];
-  const colors: string[] = [];
-  for (const p of world.players.values()) {
-    const ship = world.get(p.shipId);
-    let status = "respawning…";
-    if (ship?.kind === "ship" && ship.alive) {
-      const fx = [...ship.effects].map(([name, left]) => `${name} ${left.toFixed(1)}s`).join(" ");
-      status = `hp ${String(ship.hp).padStart(3)}${fx ? `  ${fx}` : ""}`;
+  const p = cachedPanel(ctx, "scores", now, () => {
+    const lines: string[] = [];
+    const colors: string[] = [];
+    for (const pl of world.players.values()) {
+      const ship = world.get(pl.shipId);
+      let status = "respawning…";
+      if (ship?.kind === "ship" && ship.alive) {
+        const fx = [...ship.effects].map(([name, left]) => `${name} ${left.toFixed(1)}s`).join(" ");
+        status = `hp ${String(ship.hp).padStart(3)}${fx ? `  ${fx}` : ""}`;
+      }
+      lines.push(
+        `${pl.name.padEnd(4)} ${String(pl.score).padStart(5)}  K${pl.kills} D${pl.deaths}  ${status}`,
+      );
+      colors.push(PLAYER_COLORS[colorKey(pl.id)].stroke);
     }
-    lines.push(
-      `${p.name.padEnd(4)} ${String(p.score).padStart(5)}  K${p.kills} D${p.deaths}  ${status}`,
-    );
-    colors.push(PLAYER_COLORS[colorKey(p.id)].stroke);
-  }
-  ctx.font = `13px ${FONT}`;
-  const w = 16 + Math.max(...lines.map((l) => ctx.measureText(l).width));
-  panel(ctx, (view.width - w) / 2, 10, lines, colors);
+    return { lines, colors };
+  });
+  drawPanel(ctx, (view.width - p.w) / 2, 10, p);
 }
 
 /** Last few events ("You destroyed Bot +200"), bottom-left. */
@@ -450,7 +531,7 @@ export function drawFeed(
   feed: ReadonlyArray<{ readonly text: string; readonly age: number }>,
 ): void {
   if (!feed.length) return;
-  ctx.font = `13px ${FONT}`;
+  ctx.font = FONT_13;
   ctx.textBaseline = "bottom";
   ctx.textAlign = "left";
   feed.forEach((item, i) => {
@@ -464,7 +545,7 @@ export function drawPopups(
   ctx: Ctx,
   popups: ReadonlyArray<Popup & { readonly age: number }>,
 ): void {
-  ctx.font = `bold 16px ${FONT}`;
+  ctx.font = FONT_16B;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const p of popups) {
@@ -482,7 +563,7 @@ export const HELP: Readonly<{ offline: string; online: string }> = {
 
 /** Controls hint at the bottom centre. */
 export function drawHelp(ctx: Ctx, view: Readonly<View>, text: string = HELP.offline): void {
-  ctx.font = `13px ${FONT}`;
+  ctx.font = FONT_13;
   ctx.textBaseline = "bottom";
   ctx.textAlign = "left";
   ctx.fillStyle = "rgba(207, 224, 255, 0.55)";
@@ -511,9 +592,15 @@ export function drawFrameGraph(
   for (let i = 0; i < n; i++) {
     const ms = samples[(head + i) % n] ?? 0;
     if (ms <= 0) continue;
-    const h = (Math.min(ms, maxMs) / maxMs) * height;
+    const h = Math.round((Math.min(ms, maxMs) / maxMs) * height);
     ctx.fillStyle = ms > 20 ? "#ff5b5b" : "#59d98e";
-    ctx.fillRect(x0 + i * barW, y0 + height - h, Math.max(1, barW - 0.5), h);
+    // whole pixels (Lab 7): 480 fractional doubles per frame were boxed on their way into fillRect
+    ctx.fillRect(
+      Math.round(x0 + i * barW),
+      y0 + height - h,
+      Math.max(1, Math.round(barW - 0.5)),
+      h,
+    );
   }
   const budgetY = y0 + height - (16.7 / maxMs) * height;
   ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
@@ -522,7 +609,7 @@ export function drawFrameGraph(
   ctx.moveTo(x0, budgetY);
   ctx.lineTo(x0 + width, budgetY);
   ctx.stroke();
-  ctx.font = `11px ${FONT}`;
+  ctx.font = FONT_11;
   ctx.fillStyle = "#cfe0ff";
   ctx.textBaseline = "top";
   ctx.textAlign = "left";

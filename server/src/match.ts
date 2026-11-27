@@ -26,6 +26,7 @@ import { HOLD, type StepInput } from "@dogfight/shared/sim/controls.ts";
 import { createArena, DEFAULT_ARENA } from "@dogfight/shared/sim/game.ts";
 import { addPlayer, removePlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import type { World } from "@dogfight/shared/sim/world.ts";
+import { Bot, type PlayerInput } from "./bots.ts";
 import type { Room, RoomPlayer } from "./rooms.ts";
 
 const EVENT_TICKS = 3; // each snapshot repeats the events of the last 3 ticks: a dropped one loses nothing
@@ -49,9 +50,29 @@ export function summary(samples: readonly number[]): Summary {
   return { p50: round(at(0.5)), p99: round(at(0.99)), max: round(sorted.at(-1) ?? 0) };
 }
 
-function push(list: number[], value: number): void {
+/**
+ * The last KEEP_SAMPLES values in a preallocated ring (Lab 7: the arrays with push + shift showed up
+ * in the server's profile — four of them, every tick, for every match).
+ */
+export class Samples {
+  readonly #values = new Float64Array(KEEP_SAMPLES);
+  #next = 0;
+  #count = 0;
+
+  push(value: number): void {
+    this.#values[this.#next] = value;
+    this.#next = (this.#next + 1) % KEEP_SAMPLES;
+    this.#count = Math.min(KEEP_SAMPLES, this.#count + 1);
+  }
+
+  /** A copy, for /api/stats (once a second at most, not per tick). */
+  toArray(): number[] {
+    return Array.from(this.#values.subarray(0, this.#count));
+  }
+}
+
+function push(list: Samples, value: number): void {
   list.push(value);
-  if (list.length > KEEP_SAMPLES) list.shift();
 }
 
 /**
@@ -92,18 +113,19 @@ export class Match {
   #clients = new Map<PlayerId, MatchClient>();
   #slots = new Map<PlayerId, Slot>();
   #recentEvents: ProtocolEvent[] = [];
+  #bots: Array<{ input: PlayerInput; seq: number }> = [];
   #timer: ReturnType<typeof setTimeout> | undefined;
   #nextAt = 0;
   #samples: {
-    tickMs: number[];
-    jitterMs: number[];
-    encodeUs: Record<CodecName, number[]>;
-    bytes: Record<CodecName, number[]>;
+    tickMs: Samples;
+    jitterMs: Samples;
+    encodeUs: Record<CodecName, Samples>;
+    bytes: Record<CodecName, Samples>;
   } = {
-    tickMs: [],
-    jitterMs: [],
-    encodeUs: { bin: [], json: [] },
-    bytes: { bin: [], json: [] },
+    tickMs: new Samples(),
+    jitterMs: new Samples(),
+    encodeUs: { bin: new Samples(), json: new Samples() },
+    bytes: { bin: new Samples(), json: new Samples() },
   };
   readonly room: Room | null;
   readonly arena: ArenaDef;
@@ -203,8 +225,36 @@ export class Match {
     };
   }
 
+  /** Free seats (bots and people share the 8 slots). */
+  get freeSlots(): number {
+    return MAX_SLOTS - this.#clients.size;
+  }
+
+  get bots(): number {
+    return this.#bots.length;
+  }
+
+  /**
+   * Adds a server-side player (Lab 7). It takes a slot like anyone else and its inputs go through
+   * receiveInputs like anyone else's; its snapshots go nowhere. Returns the bot, or null if full.
+   */
+  addBot(input: PlayerInput = new Bot(this.#bots.length + 1, this.seed)): PlayerInput | null {
+    if (this.freeSlots <= 0 || this.#clients.has(input.id)) return null;
+    this.addPlayer(input, { codec: "bin", send: () => {} });
+    this.#bots.push({ input, seq: 0 });
+    return input;
+  }
+
+  removeBots(): number {
+    const n = this.#bots.length;
+    for (const { input } of this.#bots) this.removePlayer(input.id);
+    this.#bots = [];
+    return n;
+  }
+
   removePlayer(playerId: PlayerId): boolean {
     if (!this.#clients.delete(playerId)) return false;
+    this.#bots = this.#bots.filter((b) => b.input.id !== playerId);
     this.#slots.delete(playerId);
     removePlayer(this.#world, playerId);
     return true;
@@ -275,6 +325,12 @@ export class Match {
   /** One tick: inputs → world.step → events → one snapshot per client. Public for tests and benches. */
   step(): void {
     const t0 = performance.now();
+    // bots decide on the world as it is now and send their input through the same door as people
+    for (const bot of this.#bots) {
+      bot.seq += 1;
+      const seq = asSeq(bot.seq);
+      this.receiveInputs(bot.input.id, { seq, inputs: [bot.input.next(this.#world)] });
+    }
     const inputs = new Map<PlayerId, StepInput>();
     for (const [id, c] of this.#clients) {
       // Jitter makes inputs arrive in clumps. More than CATCH_UP queued: the extra ones are applied
@@ -364,20 +420,24 @@ export class Match {
     return {
       room: this.room?.id ?? null,
       arena: this.arena.id,
+      bots: this.#bots.length,
       seed: this.seed,
       tick: this.tick,
       tickRate: this.tickRate,
       players: this.#clients.size,
       entities: this.#world.size,
-      tickMs: summary(this.#samples.tickMs),
-      jitterMs: summary(this.#samples.jitterMs),
+      tickMs: summary(this.#samples.tickMs.toArray()),
+      jitterMs: summary(this.#samples.jitterMs.toArray()),
       ...this.counters,
       bytesOutPerSec: Math.round(this.counters.bytesOut / seconds),
       bytesInPerSec: Math.round(this.counters.bytesIn / seconds),
-      snapshotBytes: { bin: avg(this.#samples.bytes.bin), json: avg(this.#samples.bytes.json) },
+      snapshotBytes: {
+        bin: avg(this.#samples.bytes.bin.toArray()),
+        json: avg(this.#samples.bytes.json.toArray()),
+      },
       encodeUs: {
-        bin: summary(this.#samples.encodeUs.bin),
-        json: summary(this.#samples.encodeUs.json),
+        bin: summary(this.#samples.encodeUs.bin.toArray()),
+        json: summary(this.#samples.encodeUs.json.toArray()),
       },
     };
   }

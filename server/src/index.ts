@@ -31,12 +31,26 @@ export async function startServer(
     log,
   }).seed();
   const stats: ServerStats = { connections: 0, dropped: 0 };
-  const server = createServer(createHttpHandler({ config, rooms, log, stats }));
+  let layer: WebSocketLayer | null = null;
+  const server = createServer(
+    createHttpHandler({
+      config,
+      rooms,
+      log,
+      stats,
+      // the match belongs to the WebSocket layer (it sends the snapshots); the bots endpoint needs one
+      matchFor: (room) => {
+        if (!layer) throw new Error("WebSocket layer not attached yet");
+        return layer.matchFor(room);
+      },
+    }),
+  );
   server.on("clientError", (err, socket) => {
     log.debug("bad http request", { err });
     socket.destroy(); // malformed HTTP: drop the connection, don't crash
   });
   const ws = attachWebSockets(server, { config, rooms, log, stats });
+  layer = ws;
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

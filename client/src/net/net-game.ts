@@ -4,7 +4,6 @@ import { asSeq, assertNever, type EntityId, type Seq, type Slot } from "@dogfigh
 import {
   type Bracket,
   lerpAngle,
-  lerpEntity,
   lerpWrapped,
   SnapshotBuffer,
 } from "@dogfight/shared/net/interpolate.ts";
@@ -16,7 +15,6 @@ import {
   shipState,
 } from "@dogfight/shared/net/prediction.ts";
 import {
-  type BulletState,
   type CodecName,
   type EntityState,
   MAX_INPUTS_PER_MESSAGE,
@@ -27,7 +25,7 @@ import {
   TICK_DT,
   TICK_MS,
 } from "@dogfight/shared/protocol/protocol.ts";
-import { type ArenaSize, torusDelta, wrapPosition } from "@dogfight/shared/sim/arena.ts";
+import { type ArenaSize, torusDelta, wrapCoord, wrapPosition } from "@dogfight/shared/sim/arena.ts";
 import { ASTEROID } from "@dogfight/shared/sim/asteroid.ts";
 import type { Controls } from "@dogfight/shared/sim/controls.ts";
 import type { GameEvent, GameEventInput, GameEvents } from "@dogfight/shared/sim/events.ts";
@@ -36,7 +34,16 @@ import { EFFECT_NAMES, type EffectName, PICKUP } from "@dogfight/shared/sim/pick
 import { mulberry32 } from "@dogfight/shared/sim/random.ts";
 import { type Integrator, integrate, SHIP } from "@dogfight/shared/sim/ship.ts";
 import { Vector2 } from "@dogfight/shared/sim/vector.ts";
-import type { PlayerView, RenderBullet, RenderEntity, WorldView } from "../view.ts";
+import { span } from "../dev/marks.ts";
+import type {
+  PlayerView,
+  RenderAsteroid,
+  RenderBullet,
+  RenderEntity,
+  RenderPickup,
+  RenderShip,
+  WorldView,
+} from "../view.ts";
 import type { Connection } from "./connection.ts";
 
 const ME = "p1"; // the renderer's colour and sprite keys: you are blue, everyone else orange
@@ -44,6 +51,36 @@ const THEM = "bot";
 const SNAP_PX = 120; // a correction bigger than this (a respawn, a teleport) is not smoothed
 const SMOOTH_S = 0.05; // the visual correction decays by e every 50 ms: ~gone after 100–150 ms
 const HISTORY = 150; // netgraph samples (5 s at 30 Hz)
+
+/** The renderer gets read-only views; NetGame keeps its own objects and updates them in place. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+interface Point {
+  x: number;
+  y: number;
+}
+type MutRender =
+  | (Mutable<RenderShip> & { pos: Point; effects: Map<EffectName, number> })
+  | (Mutable<RenderBullet> & { pos: Point })
+  | (Mutable<RenderAsteroid> & { pos: Point })
+  | (Mutable<RenderPickup> & { pos: Point });
+
+function renderBase(id: EntityId) {
+  const pos: Point = { x: 0, y: 0 };
+  return { id, alive: true, pos, prevPos: pos, angle: 0, prevAngle: 0 };
+}
+
+/** The snapshot's entities by id, built once per snapshot instead of once per frame. */
+const byIdCache = new WeakMap<Snapshot, ReadonlyMap<EntityId, EntityState>>();
+function entitiesById(s: Snapshot): ReadonlyMap<EntityId, EntityState> {
+  let m = byIdCache.get(s);
+  if (!m) {
+    const map = new Map<EntityId, EntityState>();
+    for (const e of s.entities) map.set(e.id, e);
+    byIdCache.set(s, map);
+    m = map;
+  }
+  return m;
+}
 
 export interface NetSettings {
   predict: boolean;
@@ -90,6 +127,8 @@ interface PredictedBullet {
 
 export interface NetGameOptions {
   arena: ArenaSize;
+  /** Lab 7 experiment: decode binary snapshots in a Web Worker (?worker=decode). */
+  decodeInWorker?: boolean;
   codec?: CodecName;
   interpDelayTicks?: number;
   predict?: boolean;
@@ -115,7 +154,6 @@ export interface NetGameOptions {
  */
 export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
   #list: RenderEntity[] = [];
-  #byId = new Map<EntityId, RenderEntity>();
   #clock: Array<readonly [receivedAt: number, offset: number]> = [];
   #events: ProtocolEvent[] = [];
   #lastEventTick = 0;
@@ -126,6 +164,10 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
   #lastBytesAt = 0;
   #lastBytes = { in: 0, out: 0 };
   #pingTimer: ReturnType<typeof setInterval> | undefined;
+  /** Render objects by entity id, reused frame after frame (Lab 7: no allocation per frame). */
+  #renders = new Map<EntityId, { r: MutRender; frame: number }>();
+  #predicted: Array<Extract<MutRender, { kind: "bullet" }>> = [];
+  #frameNo = 0;
 
   readonly connection: Connection;
   readonly codec: Codec;
@@ -137,7 +179,12 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
   time = 0;
   readonly settings: NetSettings;
   players = new Map<Slot, NetPlayer>();
-  readonly buffer = new SnapshotBuffer<Snapshot>(60);
+  /**
+   * 24 snapshots = 0.8 s: enough for the largest interpolation delay ([ ] go up to 15 ticks) plus
+   * jitter. It was 60 (2 s): every decoded snapshot lived long enough to be promoted to the old
+   * generation — the one allocation in the room session that fed the major GCs (Lab 7).
+   */
+  readonly buffer = new SnapshotBuffer<Snapshot>(24);
   mySlot: Slot | null = null;
   myShipId: EntityId | null = null;
   // Lab 6: these four were added to the object later, wherever they were first assigned;
@@ -174,6 +221,7 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
   };
   readonly stats = { pairs: 0 }; // the offline HUD shows collision pairs; there are none here
   readonly stepFn: Integrator;
+  readonly decodeInWorker: boolean;
 
   constructor(
     connection: Connection,
@@ -186,6 +234,7 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
       interpolate = true,
       nondeterministic = false,
       now = () => performance.now(),
+      decodeInWorker = false,
     }: NetGameOptions,
   ) {
     super();
@@ -203,6 +252,7 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
       interpDelayTicks,
       nondeterministic,
     };
+    this.decodeInWorker = decodeInWorker;
     this.stepFn = nondeterministic
       ? // the experiment: a random factor inside the integration, as if integrate called Math.random()
         (body, controls, dt) =>
@@ -219,12 +269,21 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
     return this.#list.length;
   }
 
-  *[Symbol.iterator](): IterableIterator<RenderEntity> {
-    yield* this.#list;
+  [Symbol.iterator](): ArrayIterator<RenderEntity> {
+    return this.#list.values();
   }
 
+  forEachEntity(fn: (e: RenderEntity) => void): void {
+    this.#list.forEach((e) => {
+      fn(e);
+    });
+  }
+
+  /** An entity drawn this frame, by id (the render cache doubles as the index: no Map rebuilt per frame). */
   get(id: EntityId | null | undefined): RenderEntity | undefined {
-    return id == null ? undefined : this.#byId.get(id);
+    if (id == null) return undefined;
+    const entry = this.#renders.get(id);
+    return entry && entry.frame === this.#frameNo ? entry.r : undefined;
   }
 
   get joined(): boolean {
@@ -241,7 +300,22 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
     const c = this.connection;
     c.on("match", (m) => this.#onMatch(m), opts);
     c.on("players", (m) => this.#setRoster(m.players), opts);
-    c.on("binary", (data) => this.#onSnapshot(this.codec.decodeSnapshot(data)), opts);
+    if (this.decodeInWorker) {
+      const worker = new Worker(new URL("./decode-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<unknown>) => {
+        // reading e.data is where the structured clone is deserialised — on this thread
+        const msg = span("decode-receive", () => e.data);
+        if (isDecoded(msg)) this.#onSnapshot(msg.snapshot);
+      };
+      c.on("binary", (data) => span("decode-post", () => worker.postMessage(data, [data])), opts);
+      signal.addEventListener("abort", () => worker.terminate());
+    } else {
+      c.on(
+        "binary",
+        (data) => this.#onSnapshot(span("decode", () => this.codec.decodeSnapshot(data))),
+        opts,
+      );
+    }
     // ?codec=json: the connection has already parsed the snapshot against the schema
     c.on("snapshot", (msg) => this.#onSnapshot(msg), opts);
     c.on("pong", (m) => this.#onPong(m), opts);
@@ -393,7 +467,10 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
       const before = this.pred;
       let next: PredictedShip;
       if (this.settings.reconcile) {
-        const r = reconcile(mine, this.pending, msg.ack, TICK_DT, this.arena, this.stepFn);
+        const pending = this.pending;
+        const r = span("reconcile", () =>
+          reconcile(mine, pending, msg.ack, TICK_DT, this.arena, this.stepFn),
+        );
         next = r.state;
         this.pending = r.pending;
       } else {
@@ -443,7 +520,8 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
   serverTick(now: number = this.now()): number {
     if (!this.#clock.length) return this.buffer.latest?.tick ?? 0;
     let offset = Number.NEGATIVE_INFINITY;
-    for (const [, sample] of this.#clock) offset = Math.max(offset, sample);
+    for (let i = 0; i < this.#clock.length; i++)
+      offset = Math.max(offset, this.#clock[i]?.[1] ?? offset);
     return (now + offset) / TICK_MS;
   }
 
@@ -454,13 +532,11 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
     this.time = (now - this.startedAt) / 1000;
     this.offset = this.offset.scale(Math.exp(-dt / SMOOTH_S));
     this.#sampleBytes(now);
+    this.#frameNo += 1;
 
-    const list: RenderEntity[] = [];
-    this.#byId.clear();
-    const add = (e: RenderEntity) => {
-      list.push(e);
-      if (e.id != null) this.#byId.set(e.id, e);
-    };
+    // the list and the id map are reused: emptied, then filled with the same objects as last frame
+    const list = this.#list;
+    list.length = 0;
     const latest = this.buffer.latest;
     if (latest) {
       const net = this.net;
@@ -477,114 +553,190 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
       this.renderTick = renderTick;
 
       const predicting = this.settings.predict;
-      const inB = new Map(br.b.entities.map((e) => [e.id, e]));
+      const inB = entitiesById(br.b);
+      const W = this.width;
+      const H = this.height;
       for (const ea of br.a.entities) {
         if (predicting && ea.kind === "ship" && ea.slot === this.mySlot) continue;
         if (predicting && ea.kind === "bullet" && ea.owner === this.mySlot) continue;
-        add(this.#toRender(lerpEntity(ea, inB.get(ea.id), br.t, this.arena)));
+        // an entity only in `a` (it died in between) stays where it was; one only in `b` isn't drawn
+        const eb = inB.get(ea.id);
+        const x = eb ? lerpWrapped(ea.x, eb.x, br.t, W) : ea.x;
+        const y = eb ? lerpWrapped(ea.y, eb.y, br.t, H) : ea.y;
+        const angle = eb ? lerpAngle(ea.angle, eb.angle, br.t) : ea.angle;
+        this.#add(this.#render(ea, x, y, angle, null));
       }
       const frac = Math.min(1, Math.max(0, (now - this.lastStepAt) / TICK_MS));
       if (predicting) {
         // own bullets, present time: the server's, moved forward by the inputs it hasn't seen yet
-        const ahead = this.seq - latest.ack + frac;
+        const ahead = (this.seq - latest.ack + frac) * TICK_DT;
         for (const e of latest.entities) {
-          if (e.kind === "bullet" && e.owner === this.mySlot)
-            add(this.#toRender(this.#forward(e, ahead)));
+          if (e.kind !== "bullet" || e.owner !== this.mySlot) continue;
+          const x = wrapCoord(e.x + e.vx * ahead, W);
+          const y = wrapCoord(e.y + e.vy * ahead, H);
+          this.#add(this.#render(e, x, y, e.angle, null));
         }
+        let n = 0;
         for (const b of this.predictedBullets) {
           const ticks = this.seq - b.seq + frac;
-          const pos = wrapPosition(b.pos.add(b.vel.scale(ticks * TICK_DT)), this.arena);
-          add(bulletRender(pos, b.vel.angle(), b.homing, ME));
+          const x = wrapCoord(b.pos.x + b.vel.x * ticks * TICK_DT, W);
+          const y = wrapCoord(b.pos.y + b.vel.y * ticks * TICK_DT, H);
+          this.#add(this.#predictedBullet(n, x, y, b.vel.angle(), b.homing));
+          n += 1;
         }
         const mine = this.#myShip(latest);
         if (this.pred && mine) {
           const prev = this.prevPred ?? this.pred;
-          const x = lerpWrapped(prev.pos.x, this.pred.pos.x, frac, this.width) + this.offset.x;
-          const y = lerpWrapped(prev.pos.y, this.pred.pos.y, frac, this.height) + this.offset.y;
+          const x = lerpWrapped(prev.pos.x, this.pred.pos.x, frac, W) + this.offset.x;
+          const y = lerpWrapped(prev.pos.y, this.pred.pos.y, frac, H) + this.offset.y;
           const angle = lerpAngle(prev.angle, this.pred.angle, frac);
-          const p = wrapPosition(new Vector2(x, y), this.arena);
-          add(
-            this.#toRender({
-              ...mine,
-              x: p.x,
-              y: p.y,
-              angle,
-              thrust: this.lastThrust ?? mine.thrust,
-            }),
-          );
+          const thrust = this.lastThrust ?? mine.thrust;
+          this.#add(this.#render(mine, wrapCoord(x, W), wrapCoord(y, H), angle, thrust));
         }
       }
       this.#fireEvents(renderTick);
     }
-    for (const x of this.#explosions) x.update(dt);
-    this.#explosions = this.#explosions.filter((x) => x.alive);
+    let alive = 0;
+    for (const x of this.#explosions) {
+      x.update(dt);
+      if (x.alive) this.#explosions[alive++] = x;
+    }
+    this.#explosions.length = alive;
     for (const x of this.#explosions) list.push(x);
-    this.#list = list;
-    this.net.correctionMax = Math.max(0, ...this.net.history.correction.slice(-30));
+    // forget the render objects of entities that are gone (forEach: no [id, entry] arrays)
+    this.#renders.forEach((entry, id, renders) => {
+      if (entry.frame !== this.#frameNo) renders.delete(id);
+    });
+    const history = this.net.history.correction;
+    let max = 0;
+    for (let i = Math.max(0, history.length - 30); i < history.length; i++)
+      max = Math.max(max, history[i] ?? 0);
+    this.net.correctionMax = max;
   }
 
-  /** Moves a snapshot bullet `ticks` steps ahead along its velocity (bullets fly straight). */
-  #forward(e: BulletState, ticks: number): BulletState {
-    const pos = wrapPosition(
-      new Vector2(e.x + e.vx * ticks * TICK_DT, e.y + e.vy * ticks * TICK_DT),
-      this.arena,
-    );
-    return { ...e, x: pos.x, y: pos.y };
+  #add(e: RenderEntity): void {
+    this.#list.push(e);
   }
 
-  #toRender(e: EntityState): RenderEntity {
-    const pos = new Vector2(e.x, e.y);
-    const base = {
-      id: e.id,
-      alive: true,
-      pos,
-      prevPos: pos,
-      angle: e.angle,
-      prevAngle: e.angle,
-    };
+  /**
+   * The render object of a snapshot entity at (x, y, angle): last frame's, updated in place, or a
+   * new one the first time the id is seen (or if the id now names an entity of another kind).
+   */
+  #render(
+    e: EntityState,
+    x: number,
+    y: number,
+    angle: number,
+    thrust: boolean | null,
+  ): RenderEntity {
+    const entry = this.#renders.get(e.id);
+    const old = entry?.r;
+    let r: MutRender;
     switch (e.kind) {
       case "ship": {
-        const effects = new Map<EffectName, number>();
-        for (const name of EFFECT_NAMES) if (e[name] > 0) effects.set(name, e[name]);
-        return {
-          ...base,
-          kind: "ship",
-          radius: SHIP.radius,
-          playerId: e.slot === this.mySlot ? ME : THEM,
-          thrust: e.thrust,
-          invulnerable: e.invulnerable ? 1 : 0,
-          hp: e.hp,
-          effects,
-        };
+        const ship: Extract<MutRender, { kind: "ship" }> =
+          old?.kind === "ship"
+            ? old
+            : {
+                ...renderBase(e.id),
+                kind: "ship",
+                radius: SHIP.radius,
+                playerId: null,
+                thrust: false,
+                invulnerable: 0,
+                hp: 0,
+                effects: new Map<EffectName, number>(),
+              };
+        ship.playerId = e.slot === this.mySlot ? ME : THEM;
+        ship.thrust = thrust ?? e.thrust;
+        ship.invulnerable = e.invulnerable ? 1 : 0;
+        ship.hp = e.hp;
+        ship.effects.clear();
+        for (const name of EFFECT_NAMES) if (e[name] > 0) ship.effects.set(name, e[name]);
+        r = ship;
+        break;
       }
-      case "bullet":
-        return {
-          ...base,
-          kind: "bullet",
-          radius: 3,
-          homing: e.homing || null,
-          ownerId: e.owner === this.mySlot ? ME : THEM,
-        };
-      case "asteroid":
-        return {
-          ...base,
-          kind: "asteroid",
-          radius: ASTEROID[e.size].radius,
-          size: e.size,
-          shape: e.shape,
-          homing: e.hunter || null,
-        };
-      case "pickup":
-        return {
-          ...base,
-          kind: "pickup",
-          radius: PICKUP.radius,
-          pickup: { effect: e.effect },
-          ttl: e.ttl,
-        };
+      case "bullet": {
+        const bullet: Extract<MutRender, { kind: "bullet" }> =
+          old?.kind === "bullet"
+            ? old
+            : { ...renderBase(e.id), kind: "bullet", radius: 3, homing: false, ownerId: null };
+        bullet.homing = e.homing;
+        bullet.ownerId = e.owner === this.mySlot ? ME : THEM;
+        r = bullet;
+        break;
+      }
+      case "asteroid": {
+        const rock: Extract<MutRender, { kind: "asteroid" }> =
+          old?.kind === "asteroid"
+            ? old
+            : {
+                ...renderBase(e.id),
+                kind: "asteroid",
+                radius: 0,
+                size: e.size,
+                shape: e.shape,
+                homing: false,
+              };
+        rock.radius = ASTEROID[e.size].radius;
+        rock.size = e.size;
+        rock.shape = e.shape;
+        rock.homing = e.hunter;
+        r = rock;
+        break;
+      }
+      case "pickup": {
+        const item: Extract<MutRender, { kind: "pickup" }> =
+          old?.kind === "pickup"
+            ? old
+            : {
+                ...renderBase(e.id),
+                kind: "pickup",
+                radius: PICKUP.radius,
+                pickup: { effect: e.effect },
+                ttl: 0,
+              };
+        if (item.pickup.effect !== e.effect) item.pickup = { effect: e.effect };
+        item.ttl = e.ttl;
+        r = item;
+        break;
+      }
       default:
         return assertNever(e, "entity kind");
     }
+    r.pos.x = x;
+    r.pos.y = y;
+    r.angle = angle;
+    r.prevAngle = angle;
+    if (entry && entry.r === r) entry.frame = this.#frameNo;
+    else this.#renders.set(e.id, { r, frame: this.#frameNo });
+    return r;
+  }
+
+  /** A bullet the client predicted and the server hasn't confirmed yet: no id, a pooled object. */
+  #predictedBullet(i: number, x: number, y: number, angle: number, homing: boolean): RenderBullet {
+    let r = this.#predicted[i];
+    if (!r) {
+      const pos = { x, y };
+      r = {
+        kind: "bullet",
+        alive: true,
+        pos,
+        prevPos: pos,
+        angle,
+        prevAngle: angle,
+        radius: 3,
+        homing,
+        ownerId: ME,
+      };
+      this.#predicted[i] = r;
+    }
+    r.pos.x = x;
+    r.pos.y = y;
+    r.angle = angle;
+    r.prevAngle = angle;
+    r.homing = homing;
+    return r;
   }
 
   /**
@@ -593,6 +745,7 @@ export class NetGame extends Bus<GameEvents<Slot>> implements WorldView<Slot> {
    * to me — I died, I scored, I picked something up — are shown at once.
    */
   #fireEvents(renderTick: number): void {
+    if (!this.#events.length) return;
     const due: ProtocolEvent[] = [];
     const later: ProtocolEvent[] = [];
     for (const ev of this.#events) {
@@ -683,19 +836,9 @@ function involves(ev: ProtocolEvent, slot: Slot | null): boolean {
   }
 }
 
-/** A bullet the client predicted and the server hasn't confirmed yet: no id, drawn in the present. */
-function bulletRender(pos: Vector2, angle: number, homing: boolean, ownerId: string): RenderBullet {
-  return {
-    kind: "bullet",
-    alive: true,
-    pos,
-    prevPos: pos,
-    angle,
-    prevAngle: angle,
-    radius: 3,
-    homing: homing || null,
-    ownerId,
-  };
+/** What the decode worker posts back: a snapshot it decoded (trusted: our own code, same build). */
+function isDecoded(msg: unknown): msg is { ok: true; snapshot: Snapshot } {
+  return typeof msg === "object" && msg !== null && "ok" in msg && msg.ok === true;
 }
 
 function pushHistory(list: number[], value: number): void {

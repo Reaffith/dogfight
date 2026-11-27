@@ -1,15 +1,17 @@
-import type { PlayerId, Slot } from "@dogfight/shared/ids.ts";
+import { asPlayerId, type PlayerId, type Slot } from "@dogfight/shared/ids.ts";
 import type { RoomInfo } from "@dogfight/shared/protocol/protocol.ts";
 import type { ArenaDef } from "@dogfight/shared/sim/arenas.ts";
 import { botControls } from "@dogfight/shared/sim/bot.ts";
 import type { Controls } from "@dogfight/shared/sim/controls.ts";
 import { createGame, DEFAULT_ARENA, LOCAL_PLAYER } from "@dogfight/shared/sim/game.ts";
+import { addPlayer, spawnShipFor } from "@dogfight/shared/sim/players.ts";
 import type { World } from "@dogfight/shared/sim/world.ts";
 import { type AssetStore, loadGameAssets } from "./assets/assets.ts";
 import { errorName, LoadError, messageOf } from "./assets/loader.ts";
 import { attachSound, createSoundSystem } from "./audio/sound.ts";
 import { busyWait, createProbe, readFlags } from "./dev/experiments.ts";
 import { makeUrlTransform } from "./dev/faults.ts";
+import { enableMarks, span } from "./dev/marks.ts";
 import { createInput, readControls } from "./input.ts";
 import { Lobby } from "./lobby/lobby.ts";
 import { mountLobbyView } from "./lobby/lobby-view.ts";
@@ -43,6 +45,7 @@ declare global {
 
 const STEP = 1 / 60;
 const flags = readFlags(location.search);
+enableMarks(flags.marks);
 const probe = flags.probe ? createProbe() : null;
 const transformUrl = makeUrlTransform(flags);
 
@@ -192,7 +195,7 @@ function showRetry(): void {
     () => {
       overlay.hidden = true;
       overlay.replaceChildren();
-      void void boot();
+      void boot();
     },
     { once: true },
   );
@@ -266,6 +269,7 @@ function connectToRoom(
     reconcile: flags.reconcile,
     interpolate: flags.interp,
     nondeterministic: flags.nondet,
+    decodeInWorker: flags.worker === "decode",
   }).attach(signal);
   game.netsim = { ...flags.netsim };
   connection.connect();
@@ -299,6 +303,11 @@ function startMatch({
     app.local = null;
   } else {
     const world = createGame({ seed: flags.seed, sandbox: flags.sandbox, arena });
+    for (let i = 2; i <= flags.bots && !flags.sandbox; i++) {
+      const id = asPlayerId(`bot${i}`);
+      addPlayer(world, { id, name: `Bot ${i}`, bot: true });
+      spawnShipFor(world, id);
+    }
     const me = world.players.get(LOCAL_PLAYER);
     if (me) me.name = name;
     const isMe = (p: PlayerId | null) => p === LOCAL_PLAYER;
@@ -398,8 +407,9 @@ function simulate(dt: number): void {
   const controls = readControls(input);
   input.endStep();
   if (app.screen !== "playing") return;
-  if (app.net) {
-    app.net.update(dt, controls); // inputs to the server and prediction, 30 times a second
+  const net = app.net;
+  if (net) {
+    span("simulate", () => net.update(dt, controls)); // inputs to the server and prediction, 30 times a second
     return;
   }
   const world = app.local;
@@ -410,7 +420,7 @@ function simulate(dt: number): void {
   }
   const inputs = new Map<PlayerId, Controls>([[LOCAL_PLAYER, controls]]);
   for (const p of world.players.values()) if (p.bot) inputs.set(p.id, botControls(world, p.id));
-  world.step(dt, inputs);
+  span("simulate", () => world.step(dt, inputs));
   probe?.onStep(dt, world.get(world.players.get(LOCAL_PLAYER)?.shipId), controls);
 }
 
@@ -423,10 +433,10 @@ function drawBackdrop(arena: { readonly width: number; readonly height: number }
   ctx.beginPath();
   ctx.rect(0, 0, arena.width, arena.height);
   ctx.clip();
-  drawArena(ctx, arena);
+  drawArena(ctx, arena, fit.scale * view.dpr);
 }
 
-function render(alpha: number): void {
+function renderFrame(alpha: number): void {
   frameCount += 1;
   if (flags.jankMs && frameCount % flags.jankEvery === 0) busyWait(flags.jankMs); // Lab 1, experiment 1
   const now = performance.now();
@@ -453,15 +463,17 @@ function render(alpha: number): void {
   ctx.restore();
 
   if (showHud) {
-    const extra = [
-      app.net
-        ? `entities  ${world.size}  (server room: ${app.room?.name ?? "?"})`
-        : `entities  ${world.size}  (pairs ${app.local?.stats.pairs ?? 0})`,
-      `sound     ${sound.muted ? "muted" : sound.state}`,
-    ];
-    if (paused) extra.push("PAUSED (P)");
-    if (flags.jankMs) extra.push(`jank      ${flags.jankMs} ms every ${flags.jankEvery} frames`);
-    drawHud(ctx, loop.stats, extra);
+    drawHud(ctx, loop.stats, () => {
+      const extra = [
+        app.net
+          ? `entities  ${world.size}  (server room: ${app.room?.name ?? "?"})`
+          : `entities  ${world.size}  (pairs ${app.local?.stats.pairs ?? 0})`,
+        `sound     ${sound.muted ? "muted" : sound.state}`,
+      ];
+      if (paused) extra.push("PAUSED (P)");
+      if (flags.jankMs) extra.push(`jank      ${flags.jankMs} ms every ${flags.jankEvery} frames`);
+      return extra;
+    });
     drawScoreboard(ctx, view, world);
     drawFrameGraph(ctx, view, frameTimes, frameHead);
     if (app.net && showNet) drawNetgraph(ctx, view, app.net);
@@ -482,7 +494,7 @@ function onFrame(info: FrameInfo): void {
 const loop = createLoop({
   step: STEP,
   simulate,
-  render,
+  render: (alpha) => span("render", () => renderFrame(alpha)),
   onFrame,
   scheduler: flags.scheduler,
   timestep: flags.timestep,

@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { monitorEventLoopDelay } from "node:perf_hooks";
+import { type EventLoopUtilization, monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { pipeline } from "node:stream/promises";
 import { type ArenaId, isArenaId } from "@dogfight/shared/sim/arenas.ts";
 import { z } from "zod";
@@ -9,7 +9,8 @@ import type { ServerConfig } from "./config.ts";
 import { devFaults } from "./dev-faults.ts";
 import { errorCode, listReplays, replayFile } from "./log/replay.ts";
 import type { Logger } from "./logger.ts";
-import { ARENAS, RoomError, type RoomManager } from "./rooms.ts";
+import type { Match } from "./match.ts";
+import { ARENAS, type Room, RoomError, type RoomManager } from "./rooms.ts";
 import { serveStatic } from "./static.ts";
 import type { Player, ServerStats } from "./ws.ts";
 
@@ -25,6 +26,7 @@ export class HttpError extends Error {
 type Res = ServerResponse<IncomingMessage>;
 
 const BODY_LIMIT = 1024; // bytes: a room name and an arena, nothing more
+const BotsBody = z.object({ count: z.number().int().min(1).max(8) });
 
 function sendJson(
   res: Res,
@@ -147,18 +149,24 @@ export function createHttpHandler({
   rooms,
   log,
   stats,
+  matchFor,
 }: {
   config: ServerConfig;
   rooms: RoomManager<Player>;
   log: Logger;
   stats: ServerStats;
+  matchFor: (room: Room<Player>) => Match;
 }): (req: IncomingMessage, res: Res) => Promise<void> {
   const faults = config.devFaults ? devFaults(config.staticDir) : null;
   const loopDelay = monitorEventLoopDelay({ resolution: 10 });
   loopDelay.enable();
   const started = Date.now();
 
+  // event-loop utilization since the previous /health: the share of time the loop was busy
+  let lastElu: EventLoopUtilization = performance.eventLoopUtilization();
   function health(reset: boolean) {
+    const elu = performance.eventLoopUtilization(lastElu);
+    lastElu = performance.eventLoopUtilization();
     const mem = process.memoryUsage();
     // the histogram includes the 10 ms sampling resolution itself; report the delay beyond it
     const ms = (ns: number) => Math.max(0, Math.round((ns / 1e6 - 10) * 100) / 100);
@@ -175,6 +183,7 @@ export function createHttpHandler({
         p99: ms(loopDelay.percentile(99)),
         max: ms(loopDelay.max),
       },
+      eventLoopUtilization: Math.round(elu.utilization * 1000) / 1000,
     };
     if (reset) loopDelay.reset();
     return body;
@@ -205,6 +214,31 @@ export function createHttpHandler({
         }
       }
       return sendJson(res, 405, { error: "GET or POST" }, { allow: "GET, POST" });
+    }
+
+    // Lab 7: server-side bots. POST adds `count` (they take free slots, 8 per room at most),
+    // DELETE removes them all. Bots join the room's match; the room itself still empties (and the
+    // match stops) when the last person leaves.
+    const bots = pathname.match(/^\/api\/rooms\/([^/]+)\/bots$/);
+    const botsRoomId = bots?.[1];
+    if (botsRoomId !== undefined) {
+      const room = rooms.get(decodeURIComponent(botsRoomId));
+      if (!room) throw new HttpError(404, "no such room");
+      if (method === "POST") {
+        const body = BotsBody.safeParse(await readJsonBody(req));
+        if (!body.success) throw new HttpError(400, "count: 1..8");
+        const match = matchFor(room);
+        let added = 0;
+        while (added < body.data.count && match.addBot()) added += 1;
+        log.info("bots added", { room: room.id, added });
+        room.emit("match-roster");
+        return sendJson(res, 201, { room: room.id, added, bots: match.bots, players: match.size });
+      }
+      if (method === "DELETE") {
+        const removed = room.match?.removeBots() ?? 0;
+        return sendJson(res, 200, { room: room.id, removed });
+      }
+      return sendJson(res, 405, { error: "POST or DELETE" }, { allow: "POST, DELETE" });
     }
 
     if (pathname === "/api/stats" && method === "GET") {
