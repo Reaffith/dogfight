@@ -1,0 +1,23 @@
+# only what the build needs goes into the context
+**/node_modules
+**/dist
+.git
+.github
+.vscode
+coverage
+test-results
+playwright-report
+docs
+e2e
+**/test
+**/tools
+**/logs
+*.log
+*.bundle
+**/.env
+**/.env.*
+!**/.env.example
+Dockerfile
+compose.yaml
+fly.toml
+README.md
