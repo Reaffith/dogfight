@@ -194,7 +194,9 @@ try {
     });
     if (!res.ok) throw new Error(`bots: ${res.status}`);
   }
-  await sleep(3000); // warm-up
+  // warm-up: longer than the 10 s of tick samples a match keeps, so "calm" doesn't include the
+  // first ticks (cold JIT)
+  await sleep(11_000);
   await sample(); // resets the ELU window
 
   const run = async (name: string, seconds: number) => {

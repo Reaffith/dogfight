@@ -72,7 +72,7 @@ pixels.
 | Frame work p99 (simulate + render), 8 ships          | 4.8–5.4 → **3.7–4.4 ms** (budget 16.7)                                               | [Lab 7](#before--after-30-s-8-ships)                                         |
 | Capacity of one process (2 vCPU)                     | **≈ 550 players** (70 rooms); bottleneck: the event loop's CPU, mostly socket writes | [Lab 7](#load-test-how-many-players-one-process-holds)                       |
 | Image                                                | **143 MB** uncompressed, 51 MB compressed; `docker stop` → exit 0 in **0.2 s**       | [Lab 8](#lab-8--ship-it-production-node-docker-metrics-and-a-public-address) |
-| A client flooding garbage, the other rooms' tick p99 | ≤ 2.9 ms calm → ≤ 1.8 ms under attack (no change)                                    | [Lab 8](#chaos)                                                              |
+| A client flooding garbage, the other rooms' tick p99 | ≤ 2.8 ms calm, ≤ 2.3 ms under attack (within the noise)                              | [Lab 8](#chaos)                                                              |
 | Round trip of two players outside my network         | _to be filled in after the public match_                                             | [Lab 8](#two-strangers)                                                      |
 
 ## Known limitations
@@ -1832,6 +1832,8 @@ arguments; the server shows them in `/health` and `dogfight_build_info`, Vite st
 client (`client/src/build.ts`), and the HUD has a line `build v1.0.0 · 1a2b3c4 (server v1.0.0 · 1a2b3c4)`
 — the client's build and the server's, from `/health`. The lobby shows the client's in its corner.
 
+![The game served by the container (a build made just before tagging): the HUD's last line is the version stamp, the same for the client and the server](docs/lab-08/game-in-container.png)
+
 **Configuration**, still one zod schema (`server/src/config.ts`), new in Lab 8: `ALLOWED_ORIGINS`
 (validated as origins — `https://x.com/play` is refused at start-up), `MAX_CONNECTIONS_PER_IP`,
 `HANDSHAKES_PER_IP_PER_S` + `HANDSHAKE_BURST`, `TRUST_PROXY`, `SHUTDOWN_GRACE_MS`,
@@ -1863,7 +1865,7 @@ a new server → 4 rooms listed; SIGKILL → lobby after ≈ 2.9 s.
 
 ### Chaos
 
-`node server/tools/chaos.ts` (→ `docs/lab-08/chaos.json`): three rooms in play, each one real client
+`PHASE_S=20 node server/tools/chaos.ts` (→ `docs/lab-08/chaos.json`): three rooms in play, each one real client
 sending inputs + 7 bots (6 in room A, which has a second person). 20 s calm; then the second person in
 room A **vanishes** (TCP gone, no close frame); then 20 s of an **attacker** in room A sending ~1 000
 broken frames a second — JSON and binary garbage alternately — and reconnecting every time it is thrown
@@ -1871,21 +1873,25 @@ out; then 20 s calm again. `/api/stats` and `/metrics` every second:
 
 | Phase               | tick p99, room A | room B (open-space-3) | room C (duel-4) | event loop busy |
 | ------------------- | ---------------: | --------------------: | --------------: | --------------: |
-| calm                |         6.6 ms ¹ |                2.9 ms |          2.6 ms |           5.6 % |
-| a player vanishes   |           1.1 ms |                1.0 ms |          1.8 ms |           5.2 % |
-| garbage flood, 20 s |           1.2 ms |                1.0 ms |          1.8 ms |           9.6 % |
-| calm again          |           0.9 ms |                0.4 ms |          1.2 ms |            10 % |
+| calm                |           3.2 ms |                1.4 ms |          2.8 ms |           5.0 % |
+| a player vanishes   |           1.8 ms |                0.5 ms |          0.6 ms |           4.4 % |
+| garbage flood, 20 s |           1.9 ms |                2.3 ms |          1.0 ms |          10.1 % |
+| calm again          |           1.1 ms |                1.0 ms |          1.0 ms |           3.6 % |
 
-¹ one slow tick during the warm-up; the per-second samples are in the JSON.
+The worst p99 of each phase; a match's p99 is over its last 300 ticks (10 s), which is why the lines
+in the chart move in steps.
+
+![Tick p99 of the three rooms and the event loop's utilization, second by second, through the four phases](docs/lab-08/chaos.png)
 
 The vanished player: the server saw the TCP connection end, removed them (`leave`, "disconnected"),
-and room A's match went on — 30 ticks a second, 7 seats. The attacker: of ~3 200 handshakes in 20 s,
-**3 063 were refused with 429** (`handshake_rate`) before the upgrade; the 119 that got through (= the
+and room A's match went on — 30 ticks a second, 7 seats. The attacker: of ~3 170 handshakes in 20 s,
+**3 048 were refused with 429** (`handshake_rate`) before the upgrade; the 119 that got through (= the
 burst of 20 + 5/s) were each closed at their **first** frame with 4000 (`bad_message`: 119) — the
 frames already in flight behind it are not parsed (that was a fix: the first run counted 690
-"rejections" for 69 connections). Cost: the event loop went from 5.6 % to 9.6 % busy, mostly
-refusing handshakes, and **the other rooms' tick p99 did not move** (≤ 1.8 ms during the flood vs
-≤ 2.9 ms calm). The kill-the-server cases are the e2e tests above.
+"rejections" for 69 connections). Cost: the event loop went from 5 % to 10 % busy, mostly refusing
+handshakes; **the other rooms' tick p99 stayed within what the calm phase had** (≤ 2.3 ms during the
+flood, ≤ 2.8 ms calm) — at 1–3 ms, the difference between phases is noise, and the flood's price is in
+the event loop's utilization, not in the ticks. The kill-the-server cases are the e2e tests above.
 
 ### Container and pipeline — M3
 
