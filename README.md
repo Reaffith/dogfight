@@ -11,9 +11,8 @@ from a `requestAnimationFrame` loop (Lab 1) to a container with metrics and a ta
 
 **▶ Play: <https://dogfight-reaffith.fly.dev>** · install it from the browser's menu (it is a PWA) ·
 live server dashboard: [`/dashboard.html`](https://dogfight-reaffith.fly.dev/dashboard.html) ·
-demo video: _(3–5 min, link to be added)_
-<br>The address is live once the first `v*` tag has gone through the release workflow — see
-[Deploy](#deploy).
+what is running: [`/health`](https://dogfight-reaffith.fly.dev/health) (deployed from the tag `v1.0.0`
+by the release workflow — see [Deploy](#deploy)).
 
 ![Two windows in one room at 100 ± 30 ms round trip and 2 % packet loss, netgraph on (Lab 5)](docs/lab-05/dogfight.gif)
 
@@ -64,16 +63,16 @@ pixels.
 
 ## The numbers
 
-| What                                                 | Measured                                                                             | Where                                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Snapshot, JSON → binary                              | 3 870 → **551 bytes**, 138 → **16 KB/s** per client                                  | [Lab 5](#binary-protocol)                                                    |
-| Input → screen at 100 ms RTT, prediction off → on    | 229 → **31 ms**                                                                      | [Lab 5](#measurements)                                                       |
-| Allocated in 30 s of play (8 ships), before → after  | 157 → **51 MB** (−68 %); minor GCs 28–30 → 12–14                                     | [Lab 7](#before--after-30-s-8-ships)                                         |
-| Frame work p99 (simulate + render), 8 ships          | 4.8–5.4 → **3.7–4.4 ms** (budget 16.7)                                               | [Lab 7](#before--after-30-s-8-ships)                                         |
-| Capacity of one process (2 vCPU)                     | **≈ 550 players** (70 rooms); bottleneck: the event loop's CPU, mostly socket writes | [Lab 7](#load-test-how-many-players-one-process-holds)                       |
-| Image                                                | **143 MB** uncompressed, 51 MB compressed; `docker stop` → exit 0 in **0.2 s**       | [Lab 8](#lab-8--ship-it-production-node-docker-metrics-and-a-public-address) |
-| A client flooding garbage, the other rooms' tick p99 | ≤ 2.8 ms calm, ≤ 2.3 ms under attack (within the noise)                              | [Lab 8](#chaos)                                                              |
-| Round trip of two players outside my network         | _to be filled in after the public match_                                             | [Lab 8](#two-strangers)                                                      |
+| What                                                  | Measured                                                                             | Where                                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Snapshot, JSON → binary                               | 3 870 → **551 bytes**, 138 → **16 KB/s** per client                                  | [Lab 5](#binary-protocol)                                                    |
+| Input → screen at 100 ms RTT, prediction off → on     | 229 → **31 ms**                                                                      | [Lab 5](#measurements)                                                       |
+| Allocated in 30 s of play (8 ships), before → after   | 157 → **51 MB** (−68 %); minor GCs 28–30 → 12–14                                     | [Lab 7](#before--after-30-s-8-ships)                                         |
+| Frame work p99 (simulate + render), 8 ships           | 4.8–5.4 → **3.7–4.4 ms** (budget 16.7)                                               | [Lab 7](#before--after-30-s-8-ships)                                         |
+| Capacity of one process (2 vCPU)                      | **≈ 550 players** (70 rooms); bottleneck: the event loop's CPU, mostly socket writes | [Lab 7](#load-test-how-many-players-one-process-holds)                       |
+| Image                                                 | **143 MB** uncompressed, 51 MB compressed; `docker stop` → exit 0 in **0.2 s**       | [Lab 8](#lab-8--ship-it-production-node-docker-metrics-and-a-public-address) |
+| A client flooding garbage, the other rooms' tick p99  | ≤ 2.8 ms calm, ≤ 2.3 ms under attack (within the noise)                              | [Lab 8](#chaos)                                                              |
+| Round trip, my home connection in Ukraine → Frankfurt | **34 ms** p50, 37 ms p95 (90 pings), no snapshot lost                                | [Lab 8](#two-strangers)                                                      |
 
 ## Known limitations
 
@@ -1978,18 +1977,30 @@ every minute, alerting by e-mail.
 192/512 icons and a maskable one), `apple-touch-icon`, and `sw.js` — a service worker that keeps Vite's
 content-hashed files cache-first and everything else network-first (a deploy shows up on the next
 load), and never touches `/api`, `/ws`, `/health`, `/ready` or `/metrics`. There is no offline mode to
-fake: the game needs the server. Chromium registers it and reports the page installable; installing it
-on a phone is in the list below.
+fake: the game needs the server. Chromium registers it and reports no installability errors, and it
+installs on an iPhone from Safari ("Add to Home Screen") with its own icon:
+
+![The installed app's icon on an iPhone home screen](docs/lab-08/pwa-iphone.png)
+
+**Live.** The `v1.0.0` tag went through the release workflow: the image is in GHCR, the app runs on
+Fly.io, and the live `/health` reports the tag and its commit:
+
+![The live /health: version v1.0.0, commit 8680dbe, ready](docs/lab-08/live-health.png)
 
 <a id="two-strangers"></a>
 
-**Two strangers.** _To be filled in after the public match:_ two people outside my network in one room
-at the same time; their round trip from the netgraph (N).
+**Round trip from a real network.** Measured in a browser on my home connection in Ukraine, playing in
+`classic-1-1` on the live server (Frankfurt) with 5 bots: the client pings once a second and the
+netgraph's RTT is the time to the `pong` (90 samples over 90 s).
 
-| Player | Where (city / network) | RTT p50 | RTT p99 | Loss | Notes |
-| ------ | ---------------------- | ------: | ------: | ---: | ----- |
-| A      |                        |         |         |      |       |
-| B      |                        |         |         |      |       |
+| Player | Where (network)                  | RTT p50 | RTT p95 | max         | Snapshots      | Down      |
+| ------ | -------------------------------- | ------: | ------: | ----------- | -------------- | --------- |
+| me     | home ISP, Ukraine → Fly.io `fra` | 34.4 ms | 37.4 ms | 232 ms (×1) | 30.0/s, 0 lost | 20.8 KB/s |
+
+34 ms is about a third of what the client already hides: prediction makes my own ship instant and the
+other ships are drawn 100 ms in the past anyway. The one 232 ms sample is a single slow `pong` (Wi-Fi
+or the ISP), not a lost snapshot. The match with two people from other networks at the same time is
+not done yet (below); anyone can repeat the measurement with **N** in the game.
 
 ### Console experiments
 
@@ -2025,10 +2036,10 @@ ones above).
 
 ### Still to do by hand
 
-These need accounts, people or a phone, so they are not in the repository yet: the Fly app and the
-`FLY_API_TOKEN` secret, the GHCR package made public, the push of `v1.0.0` (which deploys); the
-uptime monitor; installing the PWA on a phone; the match with two people from other networks and their
-RTT in the table above; the 3–5 minute demo video linked at the top.
+Done since the release: the Fly app, the `FLY_API_TOKEN` secret, the public GHCR package, `v1.0.0`
+deployed, the PWA installed on a phone, a round trip measured from a real network. Not done: an uptime
+monitor on `/health`, a match with two people from other networks at the same time, and the demo video
+(left out).
 
 ### Reflection
 
@@ -2062,7 +2073,8 @@ RTT in the table above; the 3–5 minute demo video linked at the top.
   dependencies. Less to download, less to attack. `package*.json` first, then `npm ci`, then the source:
   the dependency layer is reused until a dependency changes (2.7 s vs 8.2 s).
 - **Capacity × RTT.** ≈ 550 players per process on 2 vCPUs, ~half on a shared-cpu-1x. From Frankfurt a
-  player in Europe has 20–60 ms of RTT, well inside what prediction and 100 ms of interpolation hide.
+  player in Europe has 20–60 ms of RTT (I measured 34 ms p50 from Ukraine), well inside what
+  prediction and 100 ms of interpolation hide.
   So one instance serves a few hundred concurrent players in Europe well; the first thing to change
   would be the bandwidth bill and the CPU spent on socket writes — 27 KB/s per player — by sending
   only what changed (delta snapshots), before adding instances.
